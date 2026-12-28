@@ -11,7 +11,7 @@ import { loadCast } from './world/cast.js';
 import { Fleet } from './play/fleet.js';
 import { createPhysics, Walker, CarBodies, Drive, STEP } from './play/physics.js';
 import { CARS, CAR_IDS } from './play/carspecs.js';
-import { steeringGeometry } from './play/carmesh.js';
+import { seatOf, steeringGeometry } from './play/carmesh.js';
 import { ITEMS } from './play/items.js';
 import { HeadCam } from './play/headcam.js';
 import { TripEngine, BUILTIN, cleanEffects } from './trip/engine.js';
@@ -130,7 +130,7 @@ export class Game {
     c.pos.set(x, 0.05, z); c.quat.setFromAxisAngle(UP, ry); c.yaw = ry; if (tint) c.tint.set(tint); this.clearSpot(c); this.enterCar(c);
   }
   cockpit() {
-    const cv = (this.gauge = document.createElement('canvas')); cv.width = 512; cv.height = 192; this.gTex = new THREE.CanvasTexture(cv); this.gTex.colorSpace = THREE.SRGBColorSpace; this.cab = new THREE.Group(); const m = patch(new THREE.MeshBasicMaterial({ map: this.gTex }), { lit: false, key: 'gauge' }); this.dial = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.15), m); this.wheelM = new THREE.Mesh(steeringGeometry(), looseMaterial()); this.wheelM.receiveShadow = true; this.cab.add(this.dial, this.wheelM); this.dial.frustumCulled = this.wheelM.frustumCulled = false; this.cab.visible = false; this.scene.add(this.cab);
+    const cv = (this.gauge = document.createElement('canvas')); cv.width = 512; cv.height = 192; this.gTex = new THREE.CanvasTexture(cv); this.gTex.colorSpace = THREE.SRGBColorSpace; this.cab = new THREE.Group(); const m = patch(new THREE.MeshBasicMaterial({ map: this.gTex }), { lit: false, key: 'gauge' }); this.dial = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.15), m); this.wheelM = new THREE.Mesh(steeringGeometry(), looseMaterial()); this.wheelM.receiveShadow = true; this.cab.add(this.dial, this.wheelM); this.dial.frustumCulled = this.wheelM.frustumCulled = false; this.cab.visible = false; this.wheelsIn = new THREE.InstancedMesh(this.wheelM.geometry, this.wheelM.material, 32); this.wheelsIn.frustumCulled = false; this.wheelsIn.count = 0; this.scene.add(this.cab, this.wheelsIn);
   }
   seat(c) { const s = c.spec, z = s.ws + 0.66; this.dial.position.set(-0.37, s.belt - 0.035, z - 0.01); this.dial.rotation.x = -0.35; this.wheelM.position.set(-0.37, s.belt - 0.055, z + 0.15); this.eye = V().set(-0.37, Math.min(s.H - 0.17, s.belt + 0.32), s.ws + 1.12); }
   drawGauge(d) {
@@ -168,7 +168,11 @@ export class Game {
   // Unsteady on your feet: slow rolling drift, plus the fast eye jitter of a pill.
   sway(f) { if (!(f.sway > 0.01) && !(f.wiggle > 0.05)) return; const t = this.time, s = f.sway * 0.028, w = f.wiggle * (Math.sin(t * 0.9) > 0.55 ? 1 : 0) * 0.0035, C = this.camera; C.rotateZ(s * Math.sin(t * 0.61) + s * 0.5 * Math.sin(t * 1.13)); C.rotateY(s * 0.8 * Math.sin(t * 0.47) + w * Math.sin(t * 47)); C.rotateX(s * 0.6 * Math.sin(t * 0.73)); this.dirOf(C); }
   /** Drivers and passengers, posed in their seats when close enough to see. */
-  seats() { const E = this.people.extra, cp = this.camera.position; E.length = 0; for (const c of this.fleet.cars) { if (!c.crew?.length || c === this.car) continue; if (c.pos.distanceToSquared(cp) > 5600) continue; c.crew.forEach((p, i) => { this.people.seated(p, c, i === 0); E.push(p); }); } }
+  seats() {
+    // Steering wheels of nearby cars; the cockpit view has its own.
+    const E = this.people.extra, cp = this.camera.position, W = this.wheelsIn, o = (this._sw ||= new THREE.Object3D()), one = V().set(1, 1, 1); let n = 0; for (const c of this.fleet.cars) if (n < 32 && !(c === this.car && this.carView === 'cockpit') && c.pos.distanceToSquared(cp) < 900) { o.position.set(...seatOf(c.spec).wheel); o.rotation.set(-0.35, 0, clamp((c.steer || 0) * 3, -1, 1)); o.updateMatrix(); W.setMatrixAt(n++, o.matrix.premultiply((this._cm ||= new THREE.Matrix4()).compose(c.pos, c.quat, one))); } W.count = n; W.instanceMatrix.needsUpdate = true;
+    E.length = 0; for (const c of this.fleet.cars) { if (!c.crew?.length || c === this.car) continue; if (c.pos.distanceToSquared(cp) > 5600) continue; c.crew.forEach((p, i) => { this.people.seated(p, c, i === 0); E.push(p); }); }
+  }
   playerBody(dt) { const p = this.people.player, w = this.walker, on = this.playing || this.mode === 'pause'; if (this.car) { p.show = on && this.carView === 'chase'; if (p.show) { p.sit = 1; p.side = -1; this.people.seated(p, this.car, true); } return; } p.show = on && this.view === 'third'; if (!p.show) return; p.pos.copy(this.feet); p.air += ((w.grounded ? 0 : 1) - p.air) * Math.min(1, dt * 9); const sp = w.speed || 0; if (this.sb.guns.def.cls === 'gun' || this.sb.guns.punchT > 0) p.yaw = this.yaw; else if (sp > 0.3) { const y = Math.atan2(-w.vel.x, -w.vel.z); let d = y - p.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); p.yaw += d * Math.min(1, dt * 11); } p.atk = Math.max(0, p.atk - dt); const gait = sp < 0.15 ? 0 : sp < 3.3 ? Math.min(1, sp / 1.6) : 1 + Math.min(0.7, (sp - 3.3) / 2.2); p.move += (gait - p.move) * Math.min(1, dt * 9); p.phase += sp * dt * (sp > 4.2 ? 2.5 : 3.7); }
   cameraUpdate(dt) {
     const C = this.camera, S = this.settings, T = this.trip, dp = T.value('depthpulse'), t = T.phase('depthpulse'), pyaw = this._cy ?? 0, ppitch = this._cp ?? 0; let fov = S.fov; const back = this.playing && this.held('behind') ? Math.PI : 0;
