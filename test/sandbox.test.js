@@ -29,3 +29,16 @@ test('guns come apart into the pieces that move', () => { const need = { pistol:
 test('walking and running keep a foot on the ground, and legs never stretch', () => { for (const move of [0, 0.5, 1, 1.35, 1.7]) for (let i = 0; i < 40; i++) { const p = { phase: (i / 40) * 6.283, move, yaw: 0.7, h: 1, pos: new THREE.Vector3(), seed: 0.3 }; pose(p, i * 0.1); const at = (b) => [...p.bp.slice(b * 3, b * 3 + 3)], len = (a, b) => Math.hypot(...at(a).map((v, k) => v - at(b)[k])); assert.ok(p.M.every(Number.isFinite)); for (const [a, b, l] of [[11, 12, PLAIN.leg[0]], [12, 13, PLAIN.leg[1]], [6, 7, PLAIN.arm[0]]]) assert.ok(Math.abs(len(a, b) - l) < 1e-4); const low = Math.min(at(13)[1], at(22)[1]); assert.ok(low > 0.02 && low < (move > 1 ? 0.24 : 0.16), `lowest ankle ${low} at ${move}`); } });
 test('hands reach what they are told to hold', () => { const p = { phase: 0, move: 0, yaw: 0, h: 1, pos: new THREE.Vector3(), reachR: { w: 1, p: [0.12, 1.3, -0.4] }, reachL: { w: 1, p: [-0.1, 1.25, -0.35] } }; pose(p, 0); for (const [b, t] of [[17, p.reachR.p], [8, p.reachL.p]]) t.forEach((v, i) => assert.ok(Math.abs(p.bp[b * 3 + i] - v) < 0.01)); const far = bend([0, 0, 0], [5, 0, 0], 0.3, 0.3, [0, -1, 0]); assert.ok(Math.hypot(...far.end) < 0.601); });
 test('people stand up from wherever the ragdoll left them', async () => { const { locals } = await import('../src/world/anim.js'), p = await createPhysics([], []), R = new Ragdolls(p), m = { pos: new THREE.Vector3(), yaw: 0.4, h: 1 }; R.start(m, { x: 2, y: 2, z: -3 }, 4); for (let i = 0; i < 500; i++) { p.world.step(); if (i % 2) R.update(1 / 60); } const hip = m.bp[1] + m.pos.y; m.from = locals(m.bq, m.yaw); R.stop(m); m.fromY = hip; m.fromT = 1; m.up = 0; m.pos.y = 0; pose(m, 0); assert.ok(Math.abs(m.bp[1] - hip) < 0.02, 'starts lying where it lay'); m.fromT = 0; m.up = 1; pose(m, 0); assert.ok(m.bp[13] > 1.5, 'ends on its feet'); });
+
+test('someone in a car turns with the car, whichever way it faces', () => {
+  for (const yaw of [0, 0.8, 2.1, -1.7]) {
+    const base = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), p = { pos: { x: 0, y: 0, z: 0 }, yaw, phase: 0, move: 0, sit: 1, seat: [-0.37, 0.6, 0.4], base }; pose(p, 1);
+    const want = new THREE.Vector3(...p.seat).applyQuaternion(base); for (let k = 0; k < 3; k++) assert.ok(Math.abs(p.bp[k] - want.getComponent(k)) < 0.01, `hips off the seat at ${yaw}`);
+    const knee = new THREE.Vector3(p.bp[12 * 3], p.bp[12 * 3 + 1], p.bp[12 * 3 + 2]).applyQuaternion(base.clone().invert()); assert.ok(knee.z < p.seat[2] - 0.2, 'knees point forwards in the car');
+  }
+});
+test('standing feet stay planted while the body turns, then step round', () => {
+  const p = { pos: { x: 3, y: 0, z: 2 }, yaw: 0, phase: 0, move: 0 }, foot = () => [p.bp[13 * 3], p.bp[13 * 3 + 2]]; let t = 0; for (; t < 2; t += 1 / 60) pose(p, t); let a = foot(), most = 0, moving = 0;
+  for (; t < 6; t += 1 / 60) { p.yaw = Math.min(1.6, p.yaw + 0.02); pose(p, t); const b = foot(), d = Math.hypot(b[0] - a[0], b[1] - a[1]); most = Math.max(most, d); if (d > 0.002) moving++; a = b; assert.ok(p.bp.every(Number.isFinite)); }
+  assert.ok(most < 0.06, `foot jumped ${most}`); assert.ok(moving > 5 && moving < 140, `foot slid for ${moving} frames`);
+});

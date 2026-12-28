@@ -1,4 +1,0 @@
-Character bodies, clothes, hair and hands are derived from MakeHuman assets,
-released under CC0 1.0 (public domain), via the npm package ara3d-data 1.4.0.
-https://creativecommons.org/publicdomain/zero/1.0/
-The wizard's robe, mantle, hat and beard were made for PHYCE.

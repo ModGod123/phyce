@@ -163,18 +163,33 @@ def save(name, V, I, meta, lods):
     np.concatenate(idx).astype(np.uint32).tofile(d + '/i.bin'); json.dump({**meta, 'parts': parts, 'lods': lods}, open(d + '/m.json', 'w'))
 
 # ── The cast.  kinds: 0 skin, 1 clothes, 2 shoes, 3 hair, 4 eyes
+# Natural hair colors (RGB) laid over the grey 'dye' version of each hair picture, and a resting expression for every face.
+TINT = {'m1': (92, 66, 46), 'm2': (30, 26, 25), 'm3': (34, 30, 30), 'm4': (150, 146, 140), 'm5': (38, 32, 30), 'm6': (188, 184, 178), 'm7': (40, 35, 34), 'f1': (128, 90, 58), 'f2': (44, 33, 28), 'f3': (36, 32, 34), 'f4': (176, 142, 98), 'f5': (52, 36, 30), 'p1': (78, 56, 40), 'c1': (112, 82, 54), 'c2': (36, 30, 28), 'g2': (120, 62, 36), 'g3': (34, 30, 30)}
+MOOD = {'m1': (.5, .25), 'm2': (.6, .2), 'm3': (.35, .3), 'm4': (.3, .1), 'm5': (.45, .25), 'm6': (.55, .35), 'm7': (.25, .15), 'f1': (.6, .3), 'f2': (.7, .3), 'f3': (.3, .2), 'f4': (.45, .25), 'f5': (.55, .3), 'p1': (.35, .15), 'wizard': (.6, .4), 'g1': (.1, -.2), 'g2': (.05, -.25), 'g3': (.1, -.2), 'c1': (.15, 0), 'c2': (.3, .1)}
+def strands(o, name):
+    f = A + 'textures/' + o['material']['diffuse'].rsplit('.', 1)[0] + '_dye.png'
+    if name not in TINT or not os.path.exists(f): return None
+    im = tex(os.path.basename(f)); lum = im[..., :3].astype(np.float32).mean(2) / 205
+    for c in range(3): im[..., c] = np.clip(TINT[name][2 - c] * lum ** 1.5 * 1.12, 0, 255)
+    return im
+def melt(im, skin, lo=.06, k=1.):
+    """Fades hair into the skin color at its edges, so brows, lashes and short hairlines have no hard cut-out border."""
+    a = im[..., 3].astype(np.float32) / 255; t = np.clip((a - lo) / (.75 - lo), 0, 1)[..., None] * k; im = im.copy(); im[..., :3] = im[..., :3] * t + np.array(skin, np.float32) * (1 - t); im[..., 3] = np.where(a > lo, 255, 0); return im
 def person(name, sex, race, age, outfit, shoes, hair, brow, eye='brown', muscle='average', weight='average', extra=()):
     P = P0.copy(); macro = 'young' if age != 'old' else 'old'; target(P, f'macrodetails/{race}-{sex}-{macro}'); target(P, f'macrodetails/universal-{sex}-{macro}-{muscle}muscle-{weight}weight')
     if age == 'middleage': target(P, f'macrodetails/{race}-{sex}-young', -.45); target(P, f'macrodetails/{race}-{sex}-old', .45)
     for t, w in extra: target(P, t, w)
-    parts, gone = [], set()
+    smile, lift = MOOD.get(name, (.25, .1)); U = f'expression/units/{race}/'; target(P, U + 'mouth-corner-puller', smile * .55); [target(P, U + f'eyebrows-{d}-{"up" if lift > 0 else "down"}', abs(lift)) for d in ('left', 'right')]; [target(P, U + f'eye-{d}-slit', smile * .3) for d in ('left', 'right')]
+    parts, gone = [], set(); img = tex(f'skin_{age}_{race}_{sex}.jpg'); 
+    if race == 'african': img = img.copy(); img[..., :3] = np.clip(255 * (img[..., :3] / 255.) ** .8 * 1.08, 0, 255)
+    brow_uv = BUV[BU[MAP[W0[BT[:, 0]].argmax(1)] == MINE.index('head')]].mean(1); H_, W_ = img.shape[:2]; face = img[np.clip(((1 - brow_uv[:, 1]) * H_).astype(int), 0, H_ - 1), np.clip((brow_uv[:, 0] * W_).astype(int), 0, W_ - 1), :3]; tone = np.median(face, 0) * .95
     for kind, id, dens, k in [('outfits', outfit, 1.0, 1), ('shoes', shoes, .8, 2), ('hair', hair, .62, 3)]:
         if not id: continue
-        o = find(kind, id); q, d = fit(o, P, k, dens, dress(tex(o['material']['diffuse']), id) if k == 1 else None); parts.append(q); gone |= set(d.tolist()) if k != 3 else set()
-    for e in [find('eyebrows', brow)]: parts.append(fit(e, P, 3, 1.4)[0])
+        o = find(kind, id); pic = dress(tex(o['material']['diffuse']), id) if k == 1 else strands(o, name) if k == 3 else None; pic = melt(tex(o['material']['diffuse']) if pic is None else pic, tone, .22) if k == 3 and id in ('short02', 'short03', 'short04') else pic; q, d = fit(o, P, k, dens, pic); parts.append(q); gone |= set(d.tolist()) if k != 3 else set()
+    for e in [find('eyebrows', brow), find('eyelashes', 'eyelashes01' if sex == 'male' else 'eyelashes02')]: parts.append(fit(e, P, 3, 1.4, melt(tex(e['material']['diffuse']), tone, .1, .85 if e['id'].startswith('eyebrow') else .7))[0])
     parts.append(fit({'file': 'proxies/eyes_low-poly.pack', 'material': find('eyes', eye)['material']}, P, 4, 1.2)[0])
     hide = np.isin(BT, list(gone)).all(1) if gone else np.zeros(len(BT), bool); f = ~hide; head = np.isin(MAP[W0[BT[:, 0]].argmax(1)], [MINE.index('head')])
-    hands = np.isin(MAP[W0[BT[:, 0]].argmax(1)], [MINE.index(n + s) for n in ('hand', 'fingA', 'fingB') for s in 'LR']); img = tex(f'skin_{age}_{race}_{sex}.jpg')
+    hands = np.isin(MAP[W0[BT[:, 0]].argmax(1)], [MINE.index(n + s) for n in ('hand', 'fingA', 'fingB') for s in 'LR']); pass
     for sel, dens in ((head, 1.9), (hands, 1.5), (~head & ~hands, .9)):
         if (f & sel).any(): q = Part(P, W0, BT[f & sel], BU[f & sel], BUV, img, 0, dens); parts.append(q)
     return P, parts
@@ -293,7 +308,7 @@ def outfitted(c):
     dome = lambda out, lift, tilt=0.: [D((hw + out) * math.cos(t * 1.5), by + (h + lift) * math.sin(t * 1.5), (hl + out) * math.cos(t * 1.5), 0, tilt * (1 - t)) for t in np.linspace(0, 1.045, 9)]
     if style == 'cop':
         add([D(hw + .02, by - .04, hl + .02, 0, .05), D(hw + .05, by + .34, hl + .05, 0, .02), D(hw + .42, by + .62, hl + .4, .04, -.12), D(hw + .4, by + .78, hl + .38, .04, -.14), D(hw * .6, by + .98, hl * .6, .0, -.1), D(.02, by + 1.02, .02)], (.998, .0), (.002, .46) , one)
-        q = [[[math.sin(a) * (hw + .03 + e * .12), by - .02 - e * .3 * math.cos(a) ** 2 - .05, hz + math.cos(a) * (hl + .02 + e * .85)] for a in np.linspace(-1.15, 1.15, 17)] for e in (0, .5, 1, 1.02, .5, 0)]; q = [[[p[0], p[1] - (.05 if k > 2 else 0), p[2]] for p in ring] for k, ring in enumerate(q)]; add(q[::-1], (.05, .3), (.95, .45), one)
+        q = [[[math.sin(a) * (hw + .03 + e * .12), by + .1 - e * .2 * math.cos(a) ** 2 - .05, hz + math.cos(a) * (hl - .02 + e * .62)] for a in np.linspace(-1.15, 1.15, 17)] for e in (0, .5, 1, 1.02, .5, 0)]; q = [[[p[0], p[1] - (.05 if k > 2 else 0), p[2]] for p in ring] for k, ring in enumerate(q)]; add(q[::-1], (.05, .3), (.95, .45), one)
     elif style == 'swat': add([D(hw + .1, by + .1, hl + .1, -.05, -.28)] + dome(.26, .3, -.25), (.998, .22), (.002, .02), one); add([D(hw + .3, by + .55, hl + .3, 0, -.2), D(hw + .33, by + .62, hl + .33, 0, -.2), D(hw + .27, by + .72, hl + .27, 0, -.2)], (.998, .3), (.002, .44), one)
     elif style == 'beanie': add([D(hw + .03, by, hl + .03, 0, .1), D(hw + .13, by + .04, hl + .13, 0, .1), D(hw + .13, by + .34, hl + .13, 0, .08), D(hw + .07, by + .36, hl + .07, 0, .08)] + dome(.07, .22, .05)[3:], (.998, .49), (.002, .0), one)
     else:

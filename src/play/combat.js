@@ -5,7 +5,7 @@ import { KERB } from '../world/city.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, E = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ')), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // The same grips the player's hands use, turned into the frame of a body's wrist.
-const HANG = E(Math.PI / 2, 0, 0), GRIP = V(0.033, -0.062, 0.083), GRIPQ = E(0.16, -0.08, 0.02).multiply(HANG), GRIPI = GRIPQ.clone().invert(), UNDER = V(-0.052, -0.052, 0.062), UNDERQ = E(-0.12, -0.72, 1.32).multiply(HANG), CUP = V(-0.036, -0.078, 0.07), CUPQ = E(0.3, -0.42, 0.22).multiply(HANG);
+const HANG = E(Math.PI / 2, 0, 0), GRIP = V(-0.0106, -0.0444, 0.1111), GRIPQ = E(-0.024, -0.605, 0.063).multiply(HANG), GRIPI = GRIPQ.clone().invert(), UNDER = V(-0.052, -0.052, 0.062), UNDERQ = E(-0.12, -0.72, 1.32).multiply(HANG), CUP = V(-0.0771, -0.0669, 0.034), CUPQ = E(-0.209, -0.844, 1.118).multiply(HANG);
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = V(), ONE = V(1, 1, 1);
 // How each weapon is used by somebody else: distance they like, rounds per burst, pause between bursts, and how much a hit takes from the player.
 const STYLE = { pistol: [11, 3, 1.0, 9], revolver: [11, 2, 1.5, 15], stun: [6, 1, 3, 12], smg: [9, 7, 1.1, 5], sawnoff: [6, 1, 1.7, 5], shotgun: [7, 1, 1.5, 5], rifle: [17, 5, 1.0, 8], battle: [16, 4, 1.2, 10], lmg: [18, 12, 1.6, 7], sniper: [40, 1, 2.6, 34], fists: [1.1], bat: [1.35], knife: [1.15] };
