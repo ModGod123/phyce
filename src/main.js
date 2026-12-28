@@ -1,3 +1,4 @@
+
 import { Game } from './game.js';
 import { UI } from './ui/ui.js';
 

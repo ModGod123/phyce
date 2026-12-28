@@ -23,10 +23,10 @@ export class Fleet {
     for (let k = 0; k < traffic; k++) { const c = this.add(R.pick(['sedan', 'sedan', 'hatch', 'suv', 'pickup', 'van', 'coupe', 'muscle']), 0, 0, 0, 0, 'traffic'); this.spawnTraffic(c, null); }
   }
   add(type, x, y, z, ry, mode) {
-    const c = { id: nextId++, type, spec: CARS[type], mode, pos: new THREE.Vector3(x, y, z), quat: new THREE.Quaternion().setFromAxisAngle(UP, ry), tint: new THREE.Color(this.R.pick(PAINT)), light: 0, brake: 0, rev: 0, seed: this.R(), wheel: [0, 0, 0, 0], wy: null, steer: 0, speed: 0, body: null };
+    const c = { id: nextId++, yaw: ry, type, spec: CARS[type], mode, pos: new THREE.Vector3(x, y, z), quat: new THREE.Quaternion().setFromAxisAngle(UP, ry), tint: new THREE.Color(this.R.pick(PAINT)), light: 0, brake: 0, rev: 0, seed: this.R(), wheel: [0, 0, 0, 0], wy: null, steer: 0, speed: 0, body: null };
     this.cars.push(c); return c;
   }
-  remove(c) { const i = this.cars.indexOf(c); if (i >= 0) this.cars.splice(i, 1); this.damage?.repair(c); }
+  remove(c) { c.crew = null; const i = this.cars.indexOf(c); if (i >= 0) this.cars.splice(i, 1); this.damage?.repair(c); }
 
   // ── Traffic
   road(axis, line, a) { return hasRoad(axis, line, a); }
@@ -35,7 +35,7 @@ export class Fleet {
       const axis = R() < 0.5 ? 'x' : 'z', line = R.pick(roadLines), a = R.pick(roadLines.slice(0, 9)), dir = R() < 0.5 ? 1 : -1; if (!hasRoad(axis, line, a)) continue; if (Math.abs(line) === HALF && dir === (axis === 'z' ? Math.sign(line) : -Math.sign(line)) * -1 && R() < 0) continue;
       const s = R.range(16, 70), x = axis === 'x' ? a + s : line, z = axis === 'z' ? a + s : line; if (focus) { const d = Math.hypot(x - focus.x, z - focus.z); if (d < 130 || d > 280) continue; }
       if (this.cars.some((o) => o !== c && o.mode === 'traffic' && Math.hypot(o.pos.x - x, o.pos.z - z) < 13)) continue;
-      const lane = R() < 0.6 ? 5.25 : 1.75; this.setLeg(c, axis, line, dir > 0 ? a : a + 100, dir, lane, dir > 0 ? s : 100 - s); c.speed = 9; c.cruise = R.range(10, 14.5); c.stuck = 0; this.place(c); return true;
+      const lane = R() < 0.6 ? 5.25 : 1.75; this.setLeg(c, axis, line, dir > 0 ? a : a + 100, dir, lane, dir > 0 ? s : 100 - s); c.speed = 9; c.cruise = R.range(10, 14.5); c.stuck = 0; c.crew = this.people ? this.people.crew(c) : null; c.drift = 0; c.dying = 0; c.wreck = false; this.place(c); return true;
     } return false;
   }
   // A leg runs from one junction to the next. Right-hand traffic.
@@ -45,8 +45,8 @@ export class Fleet {
   }
   heading(l) { return l.axis === 'x' ? (l.dir > 0 ? -Math.PI / 2 : Math.PI / 2) : l.dir > 0 ? Math.PI : 0; }
   place(c) {
-    const l = c.leg; if (l.kind === 'line') { this.legPoint(l, l.s, c.pos); c.yaw = this.heading(l); } else { const t = Math.min(1, l.s / l.len), u = 1 - t, [p, q, r] = l.p; c.pos.set(u * u * p.x + 2 * u * t * q.x + t * t * r.x, 0, u * u * p.z + 2 * u * t * q.z + t * t * r.z); const dx = 2 * u * (q.x - p.x) + 2 * t * (r.x - q.x), dz = 2 * u * (q.z - p.z) + 2 * t * (r.z - q.z); c.yaw = Math.atan2(-dx, -dz); }
-    c.quat.setFromAxisAngle(UP, c.yaw);
+    const l = c.leg; if (l.kind === 'line') { this.legPoint(l, l.s, c.pos); c.yaw = this.heading(l); if (l.goal !== undefined) c.yaw -= Math.atan2(Math.sign(l.goal - l.lane) * 1.7, Math.max(4, c.speed)) * Math.min(1, Math.abs(l.goal - l.lane) * 1.5); } else { const t = Math.min(1, l.s / l.len), u = 1 - t, [p, q, r] = l.p; c.pos.set(u * u * p.x + 2 * u * t * q.x + t * t * r.x, 0, u * u * p.z + 2 * u * t * q.z + t * t * r.z); const dx = 2 * u * (q.x - p.x) + 2 * t * (r.x - q.x), dz = 2 * u * (q.z - p.z) + 2 * t * (r.z - q.z); c.yaw = Math.atan2(-dx, -dz); }
+    if (c.drift) { c.pos.x += Math.cos(c.yaw) * c.drift; c.pos.z -= Math.sin(c.yaw) * c.drift; } c.quat.setFromAxisAngle(UP, c.yaw);
   }
   pickTurn(c) {
     const l = c.leg, node = l.from + l.dir * 100, opts = []; // the junction ahead
@@ -57,12 +57,16 @@ export class Fleet {
   updateTraffic(dt, focus, hazards) {
     this.t += dt; if ((this.refill = (this.refill || 0) - dt) < 0) { this.refill = 1; // replace cars that were knocked out of traffic, and clear old wrecks once they're far behind
       for (const c of [...this.cars]) if (c.stray && c.mode === 'parked' && Math.hypot(c.pos.x - focus.x, c.pos.z - focus.z) > 260) this.remove(c); if (this.cars.filter((c) => c.mode === 'traffic').length < this.want) { const c = this.add(this.R.pick(CAR_IDS), 0, 0, 0, 0, 'traffic'); if (!this.spawnTraffic(c, focus)) this.remove(c); } }
-    const traffic = this.cars.filter((c) => c.mode === 'traffic'), movers = traffic.concat(this.cars.filter((c) => c.mode === 'driven' || c.mode === 'loose'));
+    const traffic = this.cars.filter((c) => c.mode === 'traffic'), movers = traffic.concat(this.cars.filter((c) => c.mode === 'driven' || c.mode === 'loose' || c.wreck));
     for (const c of traffic) {
       const l = c.leg; if (Math.hypot(c.pos.x - focus.x, c.pos.z - focus.z) > 300) { if (this.spawnTraffic(c, focus)) continue; }
-      let want = c.cruise, gap = 1e9; const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
-      for (const o of movers) { if (o === c) continue; const dx = o.pos.x - c.pos.x, dz = o.pos.z - c.pos.z; if (dx * dx + dz * dz > 900) continue; const ah = dx * fx + dz * fz, sd = Math.abs(-dx * fz + dz * fx); if (ah > 0 && sd < 1.7 + (l.kind === 'curve' ? 0.4 : 0)) { if (l.kind === 'curve' && o.mode === 'traffic' && -Math.sin(o.yaw) * fx - Math.cos(o.yaw) * fz < -0.4) continue; gap = Math.min(gap, ah - (c.spec.L + o.spec.L) / 2); } }
-      if (c.stuck > 7) gap = 1e9; // breaks a deadlock between two waiting cars
+      if (!c.crew) c.crew = this.people?.crew(c) || []; const dead = c.crew[0]?.hp <= 0; if (dead) { c.dying = (c.dying || 0) + dt; c.drift += (c.seed > 0.5 ? 0.55 : -0.55) * dt * Math.min(1, c.speed / 4); c.speed = Math.max(0, c.speed - dt * (2.4 + c.seed * 1.6)); c.brake = 0; c.honk = c.dying < 7 && Math.floor(c.dying / 0.45) !== Math.floor((c.dying - dt) / 0.45); if (c.speed <= 0 && l.kind !== 'gone') { c.mode = 'parked'; c.stray = c.wreck = true; this.stopped?.(c); continue; } }
+      let want = dead ? c.speed : c.cruise, gap = 1e9, block = null; const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
+      for (const o of movers) { if (o === c) continue; const dx = o.pos.x - c.pos.x, dz = o.pos.z - c.pos.z; if (dx * dx + dz * dz > 900) continue; const ah = dx * fx + dz * fz, sd = Math.abs(-dx * fz + dz * fx); if (ah > 0 && sd < 1.7 + (l.kind === 'curve' ? 0.4 : 0)) { if (l.kind === 'curve' && o.mode === 'traffic' && -Math.sin(o.yaw) * fx - Math.cos(o.yaw) * fz < -0.4) continue; const q = ah - (c.spec.L + o.spec.L) / 2; if (q < gap) { gap = q; block = o; } } }
+      // Pull out round a wreck or an abandoned car when the other lane is clear.
+      if (block && !dead && l.kind === 'line' && l.goal === undefined && gap < 16 && (block.wreck || (block.mode !== 'traffic' && Math.abs(block.speed) < 0.5)) && l.len - l.s > 12) { const to = l.lane > 3 ? 1.75 : 5.25, side = (to - l.lane), rx = Math.cos(c.yaw) * side, rz = -Math.sin(c.yaw) * side; if (!movers.some((o) => o !== c && o !== block && Math.abs((o.pos.x - c.pos.x - rx) * fx + (o.pos.z - c.pos.z - rz) * fz - 3) < 11 && Math.abs(-(o.pos.x - c.pos.x - rx) * fz + (o.pos.z - c.pos.z - rz) * fx) < 1.6)) l.goal = to; }
+      if (l.goal !== undefined) { const m = Math.sign(l.goal - l.lane) * dt * 1.7; if (Math.abs(l.goal - l.lane) <= Math.abs(m)) { l.lane = l.goal; delete l.goal; } else l.lane += m; if (gap > 0.7) gap = Math.max(gap, 5); }
+      if (c.stuck > 14) gap = 1e9; // breaks a deadlock between two waiting cars
       let blockedBy = null; for (const h of hazards) { const dx = h.x - c.pos.x, dz = h.z - c.pos.z, ah = dx * fx + dz * fz, sd = Math.abs(-dx * fz + dz * fx); if (ah > 0 && ah < 26 && sd < 1.8 && Math.abs(h.y || 0) < 2) { const g = ah - c.spec.L / 2 - 0.8; if (g < gap) { gap = g; blockedBy = h; } } }
       if (gap < 40) want = Math.min(want, Math.max(0, (gap - 2.2) * 0.62));
       if (l.kind === 'line') {
@@ -70,7 +74,7 @@ export class Fleet {
         if (c.turn.kind !== 'straight') want = Math.min(want, 5 + Math.max(0, left) * 0.35); if (!lit) want = Math.min(want, 6.5 + Math.max(0, left) * 0.4);
         const sig = lit ? signal(l.axis, this.t) : 0; if (sig === 2 || (sig === 1 && left > c.speed * 1.1)) want = Math.min(want, left < 0.6 ? 0 : Math.sqrt(2 * 3.2 * Math.max(0, left - 0.4)));
       } else want = Math.min(want, l.turn === 'straight' ? c.cruise : 6);
-      const acc = want > c.speed ? 2.6 : -8; const before = c.speed; c.speed = want > c.speed ? Math.min(want, c.speed + acc * dt) : Math.max(want, c.speed + acc * dt); c.brake = want < before - 0.3 || c.speed < 0.2 ? 1 : 0;
+      if (dead) want = c.speed; const acc = want > c.speed ? 2.6 : -8; const before = c.speed; c.speed = want > c.speed ? Math.min(want, c.speed + acc * dt) : Math.max(want, c.speed + acc * dt); c.brake = want < before - 0.3 || c.speed < 0.2 ? 1 : 0;
       if (c.speed < 0.3 && gap < 5) c.stuck += dt; else if (c.speed > 2) c.stuck = 0; c.honk = blockedBy?.player && c.speed < 1 && (c.wait = (c.wait || 0) + dt) > 2.2; if (c.honk) c.wait = -this.R() * 4; if (!blockedBy) c.wait = 0;
       l.s += c.speed * dt;
       if (l.s >= l.len) { const over = l.s - l.len; if (l.kind === 'line') { const t = c.turn, lane = t.kind === 'straight' ? l.lane : t.kind === 'right' ? 5.25 : 1.75, next = { kind: 'line', axis: t.axis, line: t.line, from: t.from, dir: t.dir, lane, s: 15.2, len: 100 - 15.2 }, a = this.legPoint(l, l.len, new THREE.Vector3()), b = this.legPoint(next, 15.2, new THREE.Vector3()), m = t.kind === 'straight' ? a.clone().lerp(b, 0.5) : l.axis === 'x' ? new THREE.Vector3(b.x, 0, a.z) : new THREE.Vector3(a.x, 0, b.z); c.leg = { kind: 'curve', p: [a, m, b], s: over, len: t.kind === 'straight' ? a.distanceTo(b) : (a.distanceTo(m) + m.distanceTo(b)) * 0.82, next, turn: t.kind }; c.turn = null; } else { c.leg = l.next; c.leg.s = 15.2 + over; } }
@@ -82,7 +86,7 @@ export class Fleet {
   // ── Drawing
   draw(cam, showAll, dist = 520, hideGlass = null) {
     M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); const fr = (this.fr ||= new THREE.Frustum()).setFromProjectionMatrix(M), sp = (this.sp ||= new THREE.Sphere()), cp = cam.position; for (const p of Object.values(this.pools)) p.hi.n = p.lo.n = p.hiG.n = 0; for (const w of this.wheels) w.n = 0;
-    const put = (mesh, c) => { const i = mesh.n++, m0 = c.dmg; mesh.setMatrixAt(i, M2.compose(c.pos, c.quat, ONE)); if (mesh.tint) { mesh.tint.setXYZ(i, c.tint.r, c.tint.g, c.tint.b); mesh.st.setXYZW(i, c.light * (m0 ? 1 - Math.min(1, m0.lat.total * 9) : 1), c.brake, c.rev, c.seed); } if (m0) { mesh.dm.setXYZW(i, m0.slot, m0.mask, m0.hinge[0], m0.hinge[1]); mesh.dr.setXYZW(i, m0.hinge[2], m0.hinge[3], m0.burn, 0); } else { mesh.dm.setX(i, -1); mesh.dr.setZ(i, 0); } if (mesh.gb) m0 ? mesh.gb.setXYZW(i, ...m0.glass) : mesh.gb.setXYZW(i, 0, 0, 0, 0); };
+    const put = (mesh, c) => { const i = mesh.n++, m0 = c.dmg, D0 = c.door?.[0] || 0, D1 = c.door?.[1] || 0; mesh.setMatrixAt(i, M2.compose(c.pos, c.quat, ONE)); if (mesh.tint) { mesh.tint.setXYZ(i, c.tint.r, c.tint.g, c.tint.b); mesh.st.setXYZW(i, c.light * (m0 ? 1 - Math.min(1, m0.lat.total * 9) : 1), c.brake, c.rev, c.seed); } if (m0) { mesh.dm.setXYZW(i, m0.slot, m0.mask, m0.hinge[0], m0.hinge[1]); mesh.dr.setXYZW(i, m0.hinge[2] + D0, m0.hinge[3] + D1, m0.burn, 0); } else { mesh.dm.setX(i, -1); mesh.dr.setXYZW(i, D0, D1, 0, 0); } if (mesh.gb) m0 ? mesh.gb.setXYZW(i, ...m0.glass) : mesh.gb.setXYZW(i, 0, 0, 0, 0); };
     for (const c of this.cars) {
       const d = cp.distanceTo(c.pos); if (d > dist) continue; if (!showAll && d > 40) { sp.set(c.pos, 14); if (!fr.intersectsSphere(sp)) continue; } const p = this.pools[c.type];
       if (d < NEAR && p.hi.n < 60) { put(p.hi, c); if (c !== hideGlass) put(p.hiG, c);

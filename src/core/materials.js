@@ -8,7 +8,7 @@ const nW = byStage('world').length, vecs = (n) => Array.from({ length: n }, () =
 export const U = {
   uTime: { value: 0 }, uWet: { value: 0 }, uRain: { value: 0 }, uNight: { value: 0 }, uLamp: { value: new THREE.Color(0, 0, 0) }, uWind: { value: 0.4 },
   wA: { value: vecs(nW) }, wB: { value: vecs(nW) }, uFocus: { value: new THREE.Vector3() }, uFront: { value: 700 }, uWarpOn: { value: 0 }, uSafe: { value: 2.5 },
-  uLat: { value: null }, uBones: { value: null }, uAlb: { value: null }, uDet: { value: null }, uPark: { value: new THREE.Vector4(-36, -36, 36, 136) }, uSignal: { value: 0 }, uHead: { value: 1 },
+  uLat: { value: null }, uAlb: { value: null }, uDet: { value: null }, uPark: { value: new THREE.Vector4(-36, -36, 36, 136) }, uSignal: { value: 0 },
 };
 const WARP = worldWarpGLSL();
 
@@ -89,7 +89,7 @@ vec3 spinX(vec3 p, vec2 o, float a){ float c = cos(a), s = sin(a); p.yz -= o; p.
 vec3 spinY(vec3 p, vec2 o, float a){ float c = cos(a), s = sin(a); p.xz -= o; p.xz = vec2(p.x * c + p.z * s, -p.x * s + p.z * c); p.xz += o; return p; }
 vec3 dentAt(vec3 p){ if (aDmg.x < 0.) return vec3(0.); int row = int(aDmg.x + .5); vec3 h = texelFetch(uLat, ivec2(180, row), 0).xyz, g = clamp(vec3(p.x / h.x * .5 + .5, p.y / h.y, p.z / h.z * .5 + .5), 0., 1.) * vec3(4., 3., 8.); ivec3 a = min(ivec3(g), ivec3(3, 2, 7)); vec3 f = g - vec3(a), s = vec3(0.);
   for (int c = 0; c < 8; c++) { ivec3 o = ivec3(c & 1, (c >> 1) & 1, c >> 2), n = a + o; vec3 w = mix(1. - f, f, vec3(o)); s += texelFetch(uLat, ivec2(n.z * 20 + n.y * 5 + n.x, row), 0).xyz * w.x * w.y * w.z; } return s; }
-vec3 crash(vec3 p, vec3 n){ vDmg = 0.; vBurn = aDoor.z; if (aDmg.x < 0.) return p; int id = int(aPart.x + .5); if (id > 0 && (int(aDmg.y + .5) & (1 << id)) != 0) return vec3(0., .4, 0.);
+vec3 crash(vec3 p, vec3 n){ vDmg = 0.; vBurn = aDoor.z; int id = int(aPart.x + .5); if (aDmg.x < 0.) return id == 5 ? spinY(p, aPart.yw, -aDoor.x) : id == 6 ? spinY(p, aPart.yw, aDoor.y) : p; if (id > 0 && (int(aDmg.y + .5) & (1 << id)) != 0) return vec3(0., .4, 0.);
   vec3 d = dentAt(p), q = p; if (id == 1) q = spinX(q, aPart.zw, aDmg.z); else if (id == 2) q = spinX(q, aPart.zw, -aDmg.w); else if (id == 5) q = spinY(q, aPart.yw, -aDoor.x); else if (id == 6) q = spinY(q, aPart.yw, aDoor.y);
   vDmg = length(d); q += d + n * (vnoise(p * 9.) + .5 * vnoise(p * 21.) - .75) * min(vDmg, .4) * .3; return q; }
 `;
@@ -118,6 +118,9 @@ const PROP_FRAG = /* glsl */`
   // Rain running down upright surfaces
   if (uRain > .01) { float dr = vnoise2(vec2(vMUv.x * 14., vMUv.y * 1.5 + uTime * 1.6)); nTex += (dr - .5) * .25 * uRain; }
 }`;
+/** Light bounced back onto things held close to the eyes; the game sets it from the sky each frame. */
+export const FILL = { value: 0.1 };
+export const PROP = { vertHead: PROP_VERT, begin: PROP_BEGIN, fragHead: PROP_FHEAD, frag: PROP_FRAG };
 export const cityMaterial = () => patch(new THREE.MeshStandardMaterial(), { vertHead: PROP_VERT, begin: PROP_BEGIN, fragHead: PROP_FHEAD, frag: PROP_FRAG, key: 'city' });
 export const looseMaterial = () => patch(new THREE.MeshStandardMaterial(), { vertHead: PROP_VERT, begin: PROP_BEGIN, fragHead: PROP_FHEAD, frag: PROP_FRAG, loose: 1, key: 'city' });
 const CRUMPLE = 'if (vDmg > .02) { vec3 fc = normalize(cross(dFdx(vWorld1), dFdy(vWorld1))); fc = normalize((viewMatrix * vec4(fc, 0.)).xyz); fc *= sign(dot(fc, normal)); normal = normalize(mix(normal, fc, smoothstep(.02, .2, vDmg) * .8)); nonPerturbedNormal = normal; }';

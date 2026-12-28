@@ -4,6 +4,8 @@ import { Geo, L } from '../core/geo.js';
 const lerp = (a, b, t) => a + (b - a) * t, clamp01 = (x) => Math.min(1, Math.max(0, x)), ss = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 // Parts that can swing open or tear off. The shader and the damage system use the same numbers.
 export const PART = { body: 0, hood: 1, trunk: 2, front: 3, rear: 4, doorL: 5, doorR: 6, mirrorL: 7, mirrorR: 8 };
+/** Where the driver's door handle, the seats and the spot to stand beside the door are, in the car's own space. */
+export const seatOf = (s, side = -1) => ({ handle: [side * (s.W / 2 + 0.02), s.belt - 0.12, (s.box || s.bed || s.rr < 0.9 ? s.ws + 1.32 : (s.ws + s.rw) / 2 + 0.08) - 0.16], seat: [side * 0.37, s.clear + 0.46, s.ws + 1.3], stand: [side * (s.W / 2 + 0.46), 0, s.ws + 1.45], wheel: [-0.37, s.belt - 0.1, s.ws + 0.81] });
 export const PART_NAMES = Object.keys(PART);
 // Body cross-section from sill to shoulder: width factor, height factor. The step at 0.7 is the crease along the side.
 const SIDE = [[0.925, 0], [0.962, 0.1], [0.985, 0.28], [0.978, 0.5], [1, 0.69], [0.988, 0.75], [0.955, 0.9], [0.9, 0.985]], TOP = [0.8, 0.42, 0, -0.42, -0.8], NS = SIDE.length;
@@ -64,7 +66,7 @@ export function carGeometry(s, lod = 0) {
   if (s.box) panel(paint, endP(1), 8, 5, [-1, 1, 0, 1]); else { pane(1, endP(1), 10, 5, [-0.9, 0.9, 0.08, 0.92]); for (const q of [-1, 1]) panel(paint, endP(1), 1, 5, [q * 0.9, q, 0, 1]); panel(black, endP(1), 10, 1, [-0.9, 0.9, 0, 0.08]); panel(paint, endP(1), 10, 1, [-0.9, 0.9, 0.92, 1]); }
   panel(paint, roofP, 10, 10, [-1, 1, 0, 1]);
   const frac = (z) => clamp01((z - s.ws) / (s.rw - s.ws)), bp = frac(doorB) - 0.012, wins = s.box ? [[0.035, frac(doorB) - 0.03]] : s.bed ? [[0.06, 0.9]] : s.rr < 0.9 ? [[0.045, bp - 0.02], [bp + 0.02, 0.9]] : s.rr > 1.3 ? [[0.045, bp - 0.02], [bp + 0.02, 0.68], [0.715, 0.93]] : [[0.045, bp - 0.02], [bp + 0.02, 0.86]];
-  for (const sd of [-1, 1]) { const f = (a, v) => sideP(sd, a, v); let a0 = 0; panel(paint, f, 14, 1, [0, 1, 0.93, 1]); panel(black, f, 14, 1, [0, 1, 0, 0.06]); wins.forEach(([a, b], k) => { panel(k ? black : paint, f, 1, 4, [a0, a, 0.06, 0.93]); pane(sd < 0 ? 2 : 3, f, 5, 4, [a, b, 0.06, 0.93]); a0 = b; }); panel(paint, f, s.box ? 10 : 2, 4, [a0, 1, 0.06, 0.93]);
+  for (const sd of [-1, 1]) { const f = (a, v) => sideP(sd, a, v); let a0 = 0; panel(paint, f, 14, 1, [0, 1, 0.93, 1]); panel(black, f, 14, 1, [0, 1, 0, 0.06]); wins.forEach(([a, b], k) => { panel(k ? black : paint, f, 1, 4, [a0, a, 0.06, 0.93]); if (!k && !lod) Gl.part = [sd < 0 ? PART.doorL : PART.doorR, sd * hw, 0, doorA]; pane(sd < 0 ? 2 : 3, f, 5, 4, [a, b, 0.06, 0.93]); Gl.part = null; a0 = b; }); panel(paint, f, s.box ? 10 : 2, 4, [a0, 1, 0.06, 0.93]);
     if (!lod) { const line = (a, b, v, m, r) => { let p = f(a, v); for (let k = 1; k <= 8; k++) { const q = f(lerp(a, b, k / 8), v); G.set(m).tube([p[0] + sd * 0.008, p[1], p[2]], [q[0] + sd * 0.008, q[1], q[2]], r, r, 5, false); p = q; } }; line(0.01, s.box ? frac(doorB) : 0.95, 0.055, s.clad ? dark : chrome, 0.009); if (s.rails) { line(0.12, 0.9, 1.0, dark, 0.02); } } }
   G.mid = [0, 0.6, 0];
   if (lod) { G.set({ color: '#0c0d0e', rough: 0.9 }); for (const w of [zf, zr]) for (const x of [-1, 1]) G.tube([x * (hw - 0.24), s.r, w], [x * (hw - 0.02), s.r, w], s.r, s.r, 10); G.part = [0, 0, 0, 0]; G.parts = true; const b = G.build(); return { body: b, glass: Gl.build() }; }

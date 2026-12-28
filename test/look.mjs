@@ -1,0 +1,4 @@
+// Quick pictures while working: node test/look.mjs name "js to run in the page" [w h seconds]
+import { open } from './harness.mjs';
+const [name, js, w = 1280, h = 720, sec = 0.5] = process.argv.slice(2), g = await open({ w: +w, h: +h, gfx: { shadows: 1, ao: false, ssr: false, fog: false, shader: 1, trip: 0, scale: 1, msaa: 2 }, tex: 512 });
+try { await g.page.evaluate(() => { phyce.newGame(); phyce.settings.audio.master = 0; }); let i = 0; for (const part of js.split('@@')) { console.log(JSON.stringify(await g.page.evaluate(`(async()=>{const P=phyce,S=P.sb,G=P.sb.guns,V=(x,y,z)=>P.camera.position.clone().set(x,y,z);${part}})()`))); await g.run(+sec); await g.shot(js.includes('@@') ? name + i++ : name, 2); } } catch (e) { console.log(e.message); } console.log([...new Set(g.errors)].filter((e) => !/ReadPixels|parallel_shader/.test(e)).join('\n').slice(0, 3000)); await g.close();

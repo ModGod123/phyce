@@ -57,7 +57,7 @@ export class CarBodies {
     for (const [c, e] of this.live) if (e.kin) { e.body.setNextKinematicTranslation(c.pos); e.body.setNextKinematicRotation(c.quat); }
   }
   /** Knocks a traffic car out of its lane and hands it to physics. */
-  free(c) { if (c.mode !== 'traffic') return this.live.get(c)?.body; this.drop(c); c.stray = true; c.mode = 'loose'; c.brake = 1; const n = this.make(c), v = c.speed; n.body.setLinvel({ x: -Math.sin(c.yaw) * v, y: 0, z: -Math.cos(c.yaw) * v }, true); c.speed = 0; return n.body; }
+  free(c) { if (c.mode !== 'traffic') return this.live.get(c)?.body; c.bump = Math.max(c.speed, 4); this.drop(c); c.stray = true; c.mode = 'loose'; c.brake = 1; const n = this.make(c), v = c.speed; n.body.setLinvel({ x: -Math.sin(c.yaw) * v, y: 0, z: -Math.cos(c.yaw) * v }, true); c.speed = 0; return n.body; }
   of(col) { const b = col.parent(), c = b && this.byHandle.get(b.handle); if (c?.mode === 'traffic') this.free(c); return c || null; }
   sync(driver, dt = 0) {
     for (const [c, e] of this.live) {
