@@ -32,7 +32,8 @@ export class TripEngine {
     this.dose = 1; this.sober = true;
     this.front = 700; this.calmFlashes = true; this.quality = 2; this.musicLevel = 0; this.time = 0;
     this.live = {}; // eased intensity and running phase of each effect
-    for (const e of EFFECTS) this.live[e.id] = { i: 0, out: 0, phase: Math.random() * 20 };
+    for (const e of EFFECTS) this.live[e.id] = { i: 0, out: 0, phase: Math.random() * 20, src: null };
+    this.layer = {}; // effects from substances, laid over the player's own settings
     this.U = worldUniforms;
     const pal = new THREE.DataTexture(paletteBytes(), 256, PALETTES.length); // NearestFilter across rows, linear along them, is handled by sampling row centres
     pal.wrapS = THREE.RepeatWrapping; pal.magFilter = pal.minFilter = THREE.LinearFilter; pal.needsUpdate = true;
@@ -53,7 +54,7 @@ export class TripEngine {
   get level() { let m = 0; for (const e of EFFECTS) m += Math.min(1, this.live[e.id].out); return clamp(m / 7, 0, 1); }
 
   wake() { // coming up from clear sight sends the change outward from the player as a wave
-    if (this.sober || !EFFECTS.some((e) => this.live[e.id].i > 0.01)) { this.front = 0; for (const e of EFFECTS) this.live[e.id].i = this.effects[e.id].on ? this.effects[e.id].intensity : 0; }
+    if (this.sober || !EFFECTS.some((e) => this.live[e.id].i > 0.01)) { this.front = 0; for (const e of EFFECTS) this.live[e.id].i = this.effects[e.id].on ? this.effects[e.id].intensity * Math.min(this.dose, 1.5) : 0; }
     this.sober = false;
   }
   loadPreset(p) {
@@ -66,7 +67,7 @@ export class TripEngine {
     this.changed('param');
   }
   toggle(id) { this.setParam(id, 'on', !(this.effects[id].on && !this.sober)); }
-  normalVision() { this.sober = true; this.changed('sober'); }
+  normalVision() { this.sober = true; this.layer = {}; this.onSober?.(); this.changed('sober'); }
   resume() { this.wake(); this.changed('sober'); }
   resetEffect(id) { const on = this.effects[id].on; this.effects[id] = { ...defaults(id), on }; this.edited = true; this.changed('preset'); }
   randomizeEffect(id, rnd = Math.random) {
@@ -109,11 +110,11 @@ export class TripEngine {
     const ease = 1 - Math.exp(-dt * 1.9);
     for (const e of EFFECTS) {
       const p = this.effects[e.id], l = this.live[e.id];
-      const target = this.sober || !p.on ? 0 : p.intensity;
+      const own = this.sober || !p.on ? 0 : p.intensity * Math.min(this.dose, 1.5), o = this.layer[e.id], target = Math.max(own, o?.intensity || 0); if (own || o) l.src = o && o.intensity > own ? o : p; const q = (l.src ||= p);
       l.i += (target - l.i) * ease; if (Math.abs(l.i - target) < 0.002) l.i = target;
-      l.phase += dt * p.speed;
-      l.out = l.i > 0 ? l.i * Math.min(this.dose, 1.5) * this.modulate(p, l) : 0;
-      l.live = l.i > 0 || (p.on && !this.sober);
+      l.phase += dt * q.speed;
+      l.out = l.i > 0 ? l.i * this.modulate(q, l) : 0;
+      l.live = l.i > 0 || target > 0;
     }
     const w = byStage('world'); let any = 0, big = 0;
     w.forEach((e, i) => {
@@ -123,7 +124,7 @@ export class TripEngine {
     this.U.uWarpOn.value = any; this.U.uFront.value = this.front; this.bigWarp = big; this.anyWarp = any;
   }
   pack(e, A, B, C, D) {
-    const p = this.effects[e.id], l = this.live[e.id], w = p.wander, t = this.time;
+    const l = this.live[e.id], p = l.src || this.effects[e.id], w = p.wander, t = this.time;
     const a = (p.direction + w * 90 * wobble(t * 0.5, p.seed + 1)) * Math.PI / 180;
     A.set(l.out, l.phase, p.scale * (1 + w * 0.4 * wobble(t * 0.6, p.seed + 2)), p.frequency * (1 + (w * 0.0)));
     B.set(Math.cos(a), Math.sin(a), p.seed, 0);

@@ -3,17 +3,17 @@ import * as THREE from 'three';
 // Material layers in the generated texture arrays.
 export const L = { asphalt: 0, paving: 1, brick: 2, plaster: 3, stone: 4, metal: 5, grass: 6, gravel: 7, wood: 8, smooth: 9, bark: 10, tile: 11, paint: 20 };
 
-const _c = new THREE.Color();
+const _c = new THREE.Color(), NONE = [0, 0, 0, 0];
 // Collects triangles with colour, texture layer, roughness, metalness and glow per vertex, so most of the city shares one material.
 export class Geo {
-  constructor() { this.p = []; this.n = []; this.t = []; this.c = []; this.m = []; this.f = []; this.i = []; this.set({}); }
+  constructor() { this.p = []; this.n = []; this.t = []; this.c = []; this.m = []; this.f = []; this.i = []; this.q = []; this.part = null; this.mid = [0, 0.6, 0]; this.set({}); }
   set({ color = '#ffffff', layer = L.smooth, rough = 0.8, metal = 0, glow = 0, fac = [0, 0, 0, 0] }) {
     _c.set(color); this.cur = { c: [_c.r, _c.g, _c.b], m: [layer, rough, metal, glow], f: fac }; return this;
   }
   get count() { return this.p.length / 3; }
   v(x, y, z, nx, ny, nz, u, v) {
     this.p.push(x, y, z); this.n.push(nx, ny, nz); this.t.push(u, v);
-    const s = this.cur; this.c.push(s.c[0], s.c[1], s.c[2]); this.m.push(s.m[0], s.m[1], s.m[2], s.m[3]); this.f.push(s.f[0], s.f[1], s.f[2], s.f[3]);
+    const s = this.cur; this.c.push(s.c[0], s.c[1], s.c[2]); this.m.push(s.m[0], s.m[1], s.m[2], s.m[3]); this.f.push(s.f[0], s.f[1], s.f[2], s.f[3]); const q = this.part || NONE; this.q.push(q[0], q[1], q[2], q[3]); if (this.part) this.parts = true;
     return this.count - 1;
   }
   // Bilinear patch a→b (u), a→d (v). seg is the longest allowed edge in metres, so walls can bend smoothly.
@@ -30,6 +30,14 @@ export class Geo {
       this.v(q[0], q[1], q[2], normal[0], normal[1], normal[2], uvs[0] + (uvs[2] - uvs[0]) * s, uvs[1] + (uvs[3] - uvs[1]) * t);
     }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const k = base + j * (nu + 1) + i; this.i.push(k, k + 1, k + nu + 2, k, k + nu + 2, k + nu + 1); }
+    return this;
+  }
+  // Curved patch from a function (u, v) → point, facing away from this.mid.
+  grid(fn, nu, nv, [u0, u1, v0, v1] = [0, 1, 0, 1]) {
+    const base = this.count, e = 1e-3, sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], nrm = (u, v) => { const a = sub(fn(u + e, v), fn(u - e, v)), b = sub(fn(u, v + e), fn(u, v - e)), n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = Math.hypot(...n) || 1; return n.map((x) => x / l); };
+    const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, c = sub(fn(cu, cv), this.mid), m = nrm(cu, cv), s = m[0] * c[0] + m[1] * c[1] + m[2] * c[2] < 0 ? -1 : 1, fwd = (u1 - u0) * (v1 - v0) * s > 0;
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = u0 + ((u1 - u0) * i) / nu, v = v0 + ((v1 - v0) * j) / nv, q = fn(u, v), n = nrm(u, v); this.v(...q, n[0] * s, n[1] * s, n[2] * s, u, v); }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const k = base + j * (nu + 1) + i; fwd ? this.i.push(k, k + 1, k + nu + 2, k, k + nu + 2, k + nu + 1) : this.i.push(k, k + nu + 2, k + 1, k, k + nu + 1, k + nu + 2); }
     return this;
   }
   // Axis-aligned box given by centre x/z, base y and size. faces: any of n s e w t b.
@@ -64,7 +72,7 @@ export class Geo {
     return this;
   }
   // Rings of points joined into a smooth skin; used for car bodies and people.
-  loft(rings, { closed = true, flip = false, capStart = false, capEnd = false, skip = null } = {}) {
+  loft(rings, { closed = true, flip = false, capStart = false, capEnd = false, skip = null, tag = null } = {}) {
     const g = new THREE.BufferGeometry(), pos = [], idx = [], n = rings[0].length;
     for (const r of rings) for (const q of r) pos.push(...q);
     for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < (closed ? n : n - 1); i++) {
@@ -77,8 +85,11 @@ export class Geo {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     const nn = g.attributes.normal.array, base = this.count;
     for (let k = 0; k < pos.length / 3; k++) this.v(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2], nn[k * 3], nn[k * 3 + 1], nn[k * 3 + 2], pos[k * 3 + 2], pos[k * 3 + 1]);
-    for (const k of idx) this.i.push(base + k);
-    return this;
+    if (!tag) { for (const k of idx) this.i.push(base + k); return this; }
+    // tag(centre) names the part each triangle belongs to; shared corners are copied so parts can come apart.
+    const own = new Map(), was = this.part, copy = (k, t) => { const id = t[0] + ':' + k; if (!own.has(id)) { this.part = t; own.set(id, this.v(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2], nn[k * 3], nn[k * 3 + 1], nn[k * 3 + 2], pos[k * 3 + 2], pos[k * 3 + 1])); } return own.get(id); };
+    for (let k = 0; k < idx.length; k += 3) { const t = [idx[k], idx[k + 1], idx[k + 2]], c = [0, 1, 2].map((a) => (pos[t[0] * 3 + a] + pos[t[1] * 3 + a] + pos[t[2] * 3 + a]) / 3), g2 = tag(c); this.i.push(...t.map((q) => copy(q, g2))); }
+    this.part = was; return this;
   }
   sphere(x, y, z, r, seg = 10, sy = 1) {
     const g = new THREE.SphereGeometry(r, seg, Math.ceil(seg * 0.7)), P = g.attributes.position, N = g.attributes.normal, b = this.count;
@@ -89,6 +100,7 @@ export class Geo {
     const g = new THREE.BufferGeometry(), F = (a, n) => new THREE.Float32BufferAttribute(a, n);
     g.setAttribute('position', F(this.p, 3)); g.setAttribute('normal', F(this.n, 3)); g.setAttribute('uv', F(this.t, 2));
     g.setAttribute('aCol', F(this.c, 3)); g.setAttribute('aMat', F(this.m, 4)); if (this.f.some((x) => x)) g.setAttribute('aFac', F(this.f, 4));
+    if (this.parts) g.setAttribute('aPart', F(this.q, 4));
     g.setIndex(this.i); g.computeBoundingSphere(); return g;
   }
 }

@@ -8,7 +8,7 @@ const nW = byStage('world').length, vecs = (n) => Array.from({ length: n }, () =
 export const U = {
   uTime: { value: 0 }, uWet: { value: 0 }, uRain: { value: 0 }, uNight: { value: 0 }, uLamp: { value: new THREE.Color(0, 0, 0) }, uWind: { value: 0.4 },
   wA: { value: vecs(nW) }, wB: { value: vecs(nW) }, uFocus: { value: new THREE.Vector3() }, uFront: { value: 700 }, uWarpOn: { value: 0 }, uSafe: { value: 2.5 },
-  uAlb: { value: null }, uDet: { value: null }, uPark: { value: new THREE.Vector4(-36, -36, 36, 136) }, uSignal: { value: 0 },
+  uLat: { value: null }, uBones: { value: null }, uAlb: { value: null }, uDet: { value: null }, uPark: { value: new THREE.Vector4(-36, -36, 36, 136) }, uSignal: { value: 0 }, uHead: { value: 1 },
 };
 const WARP = worldWarpGLSL();
 
@@ -82,15 +82,28 @@ export function depthTwin(opts = {}, base = {}) {
 const SAMPLE = /* glsl */`
 void layerAt(float ly, vec2 uv, out vec3 c, out vec2 n, out float r, out float ao){ vec4 a = texture(uAlb, vec3(uv, ly)), d = texture(uDet, vec3(uv, ly)); c = a.rgb * a.rgb; n = (d.rg - .5) * 2.; r = d.b; ao = d.a; }
 `;
+// Crash damage: each hurt car has a row of node offsets in uLat; its skin is moved by the eight nodes around each vertex.
+const DENT_VERT = /* glsl */`
+uniform sampler2D uLat; attribute vec4 aPart, aDmg, aDoor; varying float vDmg, vBurn;
+vec3 spinX(vec3 p, vec2 o, float a){ float c = cos(a), s = sin(a); p.yz -= o; p.yz = vec2(p.y * c - p.z * s, p.y * s + p.z * c); p.yz += o; return p; }
+vec3 spinY(vec3 p, vec2 o, float a){ float c = cos(a), s = sin(a); p.xz -= o; p.xz = vec2(p.x * c + p.z * s, -p.x * s + p.z * c); p.xz += o; return p; }
+vec3 dentAt(vec3 p){ if (aDmg.x < 0.) return vec3(0.); int row = int(aDmg.x + .5); vec3 h = texelFetch(uLat, ivec2(180, row), 0).xyz, g = clamp(vec3(p.x / h.x * .5 + .5, p.y / h.y, p.z / h.z * .5 + .5), 0., 1.) * vec3(4., 3., 8.); ivec3 a = min(ivec3(g), ivec3(3, 2, 7)); vec3 f = g - vec3(a), s = vec3(0.);
+  for (int c = 0; c < 8; c++) { ivec3 o = ivec3(c & 1, (c >> 1) & 1, c >> 2), n = a + o; vec3 w = mix(1. - f, f, vec3(o)); s += texelFetch(uLat, ivec2(n.z * 20 + n.y * 5 + n.x, row), 0).xyz * w.x * w.y * w.z; } return s; }
+vec3 crash(vec3 p, vec3 n){ vDmg = 0.; vBurn = aDoor.z; if (aDmg.x < 0.) return p; int id = int(aPart.x + .5); if (id > 0 && (int(aDmg.y + .5) & (1 << id)) != 0) return vec3(0., .4, 0.);
+  vec3 d = dentAt(p), q = p; if (id == 1) q = spinX(q, aPart.zw, aDmg.z); else if (id == 2) q = spinX(q, aPart.zw, -aDmg.w); else if (id == 5) q = spinY(q, aPart.yw, -aDoor.x); else if (id == 6) q = spinY(q, aPart.yw, aDoor.y);
+  vDmg = length(d); q += d + n * (vnoise(p * 9.) + .5 * vnoise(p * 21.) - .75) * min(vDmg, .4) * .3; return q; }
+`;
 const PROP_VERT = 'attribute vec3 aCol; attribute vec4 aMat; varying vec3 vCol; varying vec4 vMat; varying vec2 vMUv;\n#ifdef HAS_TINT\nattribute vec3 aTint; attribute vec4 aState; varying vec3 vTint; varying vec4 vState;\n#endif';
-const PROP_BEGIN = 'vCol = aCol; vMat = aMat; vMUv = uv;\n#ifdef HAS_TINT\nvTint = aTint; vState = aState;\n#endif';
-const PROP_FHEAD = 'varying vec3 vCol; varying vec4 vMat; varying vec2 vMUv;\n#ifdef HAS_TINT\nvarying vec3 vTint; varying vec4 vState;\n#endif\n' + SAMPLE;
+const PROP_BEGIN = 'vCol = aCol; vMat = aMat; vMUv = uv;\n#ifdef HAS_TINT\nvTint = aTint; vState = aState; transformed = crash(transformed, normal);\n#endif';
+const PROP_FHEAD = 'varying vec3 vCol; varying vec4 vMat; varying vec2 vMUv;\n#ifdef HAS_TINT\nvarying vec3 vTint; varying vec4 vState; varying float vDmg, vBurn;\n#endif\n' + SAMPLE;
 const PROP_FRAG = /* glsl */`
 { float ly = floor(vMat.x + .5); vec3 tc; vec2 tn; float tr, ta; layerAt(min(ly, 11.), vMUv * .25, tc, tn, tr, ta);
   diffuseColor.rgb = vCol * tc; roughT = clamp(vMat.y * mix(1., tr, .6), .04, 1.); metalT = vMat.z; aoT = ta; nTex = tn * .7;
   float up = clamp(vN0.y, 0., 1.);
   #ifdef HAS_TINT
   if (ly > 19.5) { diffuseColor.rgb = vTint; roughT = vMat.y; nTex = vec2(0.); aoT = 1.; }
+  if (vDmg > .015) { float sc = smoothstep(.02, .28, vDmg) * smoothstep(.42, .7, vnoise2(vMUv * 13.) * .6 + vnoise2(vMUv * 47.) * .4); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.20, .20, .21), sc); roughT = mix(roughT, .6, sc); }
+  diffuseColor.rgb *= 1. - .94 * vBurn; roughT = mix(roughT, .95, vBurn);
   #endif
   if (vMat.w > 0.) {
     float g = vMat.w * 3.;
@@ -107,8 +120,12 @@ const PROP_FRAG = /* glsl */`
 }`;
 export const cityMaterial = () => patch(new THREE.MeshStandardMaterial(), { vertHead: PROP_VERT, begin: PROP_BEGIN, fragHead: PROP_FHEAD, frag: PROP_FRAG, key: 'city' });
 export const looseMaterial = () => patch(new THREE.MeshStandardMaterial(), { vertHead: PROP_VERT, begin: PROP_BEGIN, fragHead: PROP_FHEAD, frag: PROP_FRAG, loose: 1, key: 'city' });
-export const carMaterial = () => { const m = new THREE.MeshPhysicalMaterial({ clearcoat: 0.9, clearcoatRoughness: 0.06, side: THREE.DoubleSide }); m.defines = { ...m.defines, HAS_TINT: 1 }; return patch(m, { vertHead: PROP_VERT, begin: PROP_BEGIN, fragHead: PROP_FHEAD, frag: PROP_FRAG, loose: 1, key: 'car' }); };
-export const glassMaterial = () => patch(new THREE.MeshStandardMaterial({ color: '#0b1214', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }), { loose: 1, key: 'glass', frag: 'float fz = 1. - abs(dot(normalize(vN0), normalize(cameraPosition - vWorld1))); diffuseColor.a = mix(.32, .9, pow(fz, 3.));' });
+const CRUMPLE = 'if (vDmg > .02) { vec3 fc = normalize(cross(dFdx(vWorld1), dFdy(vWorld1))); fc = normalize((viewMatrix * vec4(fc, 0.)).xyz); fc *= sign(dot(fc, normal)); normal = normalize(mix(normal, fc, smoothstep(.02, .2, vDmg) * .8)); nonPerturbedNormal = normal; }';
+export const carDepth = () => { const m = depthTwin({ loose: 1, key: 'cardent', vertHead: DENT_VERT, begin: 'transformed = crash(transformed, normal);' }); return m; };
+export const carMaterial = () => { const m = new THREE.MeshPhysicalMaterial({ clearcoat: 0.9, clearcoatRoughness: 0.06, side: THREE.DoubleSide }); m.defines = { ...m.defines, HAS_TINT: 1 }; return patch(m, { vertHead: PROP_VERT + '\n' + DENT_VERT, begin: PROP_BEGIN, fragHead: PROP_FHEAD, frag: PROP_FRAG, normal: CRUMPLE, reflect: '1.', loose: 1, key: 'car' }); };
+export const glassMaterial = () => patch(new THREE.MeshStandardMaterial({ color: '#0b1214', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }), { loose: 1, key: 'glass', vertHead: 'attribute vec4 aMat, aGlass; varying float vBreak; varying vec3 vLoc;\n' + DENT_VERT, begin: 'int pn = int(aMat.x + .5); vBreak = pn == 0 ? aGlass.x : pn == 1 ? aGlass.y : pn == 2 ? aGlass.z : aGlass.w; vLoc = position; transformed = crash(transformed, normal);', fragHead: 'varying float vBreak; varying vec3 vLoc;', frag: `float fz = 1. - abs(dot(normalize(vN0), normalize(cameraPosition - vWorld1))); diffuseColor.a = mix(.3, .88, pow(fz, 3.));
+if (vBreak > .01) { vec2 q = vec2(vLoc.x + vLoc.z * .4, vLoc.y) * 9., ip = floor(q), fp = fract(q); float d1 = 9., d2 = 9., id = 0.; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(i, j), r = g + hash22(ip + g) - fp; float d = dot(r, r); if (d < d1) { d2 = d1; d1 = d; id = hash21(ip + g); } else d2 = min(d2, d); }
+  if (vBreak > .95 && (id > .12 || vLoc.y > 9.)) discard; float cr = smoothstep(.09, .0, sqrt(d2) - sqrt(d1)) * vBreak * 1.5; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.75), min(cr, 1.)); diffuseColor.a = max(diffuseColor.a, cr * .75); roughT = .3; }` });
 
 // ── Ground: road markings, crossings, puddles and wear are computed from world position, so they stay sharp up close.
 export const groundMaterial = () => patch(new THREE.MeshStandardMaterial(), { key: 'ground', fragHead: SAMPLE + /* glsl */`

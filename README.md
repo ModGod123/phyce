@@ -1,12 +1,12 @@
 # PHYCE
 
-A first-person and third-person city you can walk and drive, with a hallucination engine that reshapes it live. 60 effects, every one adjustable, all of them stackable.
+A first-person and third-person city you can walk and drive, with a hallucination engine that reshapes it live. 66 effects, every one adjustable, all of them stackable.
 
 > **Photosensitivity warning.** The game shows moving patterns, shifting color and pulsing light. Press **N** at any time to return to normal vision.
 
 ## Play
 
-Unzip `PHYCE-1.0.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-1.0.0.exe` to install it. Windows 10 or 11, 64-bit, with a dedicated graphics card recommended. The game isn't code-signed, so Windows SmartScreen may ask you to confirm: choose **More info**, then **Run anyway**.
+Unzip `PHYCE-1.1.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-1.1.0.exe` to install it. Windows 10 or 11, 64-bit, with a dedicated graphics card recommended. The game isn't code-signed, so Windows SmartScreen may ask you to confirm: choose **More info**, then **Run anyway**.
 
 | Key | Does |
 | --- | --- |
@@ -21,9 +21,27 @@ Unzip `PHYCE-1.0.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-1.0.0.e
 | B | Garage: seven vehicles, any color |
 | G, E, Q | Manual gearbox on or off, shift up, shift down |
 | L, H, R | Headlights, horn, flip the car upright |
+| `~` | Dev menu |
+| I, Z | Inventory, next item |
+| Left click | Punch, shoot, throw, smoke or take what you're holding |
+| Right click, R | Aim, reload (or flip your car if your hands are empty) |
 | M, U, Esc | Music, hide the interface, pause |
 
 Every key can be changed under Controls.
+
+## Sandbox
+
+You start with bare hands. Press `~` for the dev menu:
+
+- **Items** gives you a pistol, SMG, shotgun, assault rifle, sniper rifle, rocket launcher, grenades, cigarettes, joints, blunts, pills, LSD and shrooms. All of them work on foot and from a car.
+- **Player** has invincibility, flying, super punch, speed, jump, gravity, slow motion and teleports.
+- **People** sets the chance that someone you punch fights back (10% to start), head size, crowds and riots.
+- **Cars** spawns, repairs, launches and blows up cars, and changes power and grip.
+- **Crashes** adjusts how cars bend: softness, strength, springiness, dent size, fragility, and what is allowed to break. Presets run from Realistic to Tank and Jelly.
+- **Substances** sets how strong and how long each one is. Normal vision (N) ends all of them at once.
+- **Visuals** has night vision, thermal, VHS, comic, pixel and noir filters, plus wireframe.
+
+Crash and substance settings are saved. Cheats switch off when you close the game.
 
 Worth finding: the four-level car park, the gallery with its mezzanine, the bandstand, and the observation deck (look for the gold lift doors on the tallest tower).
 
@@ -48,7 +66,7 @@ GitHub also builds both files on every push: open the **Actions** tab, pick the 
 | `src/trip` | The hallucination engine: effect registry, shader builder, presets, palettes |
 | `src/core` | Render pipeline, materials, generated textures, settings, saves |
 | `src/world` | City generator, sky, weather, pedestrians |
-| `src/play` | Vehicle and walking physics, traffic, car shapes |
+| `src/play` | Vehicle and walking physics, traffic, car shapes, crash damage, ragdolls, weapons, items |
 | `src/audio` | Synthesized sound, psychedelic audio effects, playlist |
 | `src/ui` | Menus, editor, HUD |
 | `electron` | Desktop window and save files |

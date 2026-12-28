@@ -38,6 +38,8 @@ export function buildTextures(renderer, size = 1024) {
   const mD = mk('void main(){ float r, q; float e = 1. / uSize; float h = surf(vUv, r).a; float hx = surf(vUv + vec2(e, 0.), q).a, hy = surf(vUv + vec2(0., e), q).a; vec2 n = vec2(h - hx, h - hy) * 2.2; gl_FragColor = vec4(clamp(n * .5 + .5, 0., 1.), r, .55 + .45 * smoothstep(.0, .5, h)); }');
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mA), scene = new THREE.Scene(), cam = new THREE.Camera(); quad.frustumCulled = false; scene.add(quad);
   for (const [rt, m] of [[albedo, mA], [detail, mD]]) { quad.material = m; for (let l = 0; l < LAYERS; l++) { uniforms.uLayer.value = l; m.uniformsNeedUpdate = true; renderer.setRenderTarget(rt, l); renderer.render(scene, cam); } }
+  // three.js doesn't build mipmaps for array targets, so ask for them directly; without them distant brick shimmers.
+  const gl = renderer.getContext(); for (const rt of [albedo, detail]) { renderer.state.activeTexture(gl.TEXTURE0); renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, renderer.properties.get(rt.texture).__webglTexture); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); renderer.state.unbindTexture(); }
   renderer.setRenderTarget(null); mA.dispose(); mD.dispose(); quad.geometry.dispose();
   return { albedo: albedo.texture, detail: detail.texture };
 }

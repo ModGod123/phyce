@@ -17,6 +17,7 @@ export const CATEGORIES = [
   { id: 'motion', name: 'Motion' },
   { id: 'organic', name: 'Organic' },
   { id: 'space', name: 'Space' },
+  { id: 'film', name: 'Filters' },
 ];
 
 export const EFFECTS = [
@@ -235,6 +236,20 @@ export const EFFECTS = [
     vec2 q = (uv - .5) * asp; float r = length(q); q = rot(I * 2.2 * sin(t * .5) * exp(-r * 3.2 * F / S)) * q; uv = q / asp + .5;` },
   { id: 'layers', cat: 'space', name: 'Depth contours', stage: 'surface', uses: 'cb', note: 'Distance shown as drifting contour lines', glsl: `
     float z = log(dist + 1.) * 5. * F / S - t * .5, l = ln(fract(z) - .5, .1, px * .5 * F); if (!sky) INK(pal(C, D, z * .12), l * .85 + .12);` },
+
+  // ───────────── Filters
+  { id: 'pixel', cat: 'film', name: 'Pixel art', stage: 'screen', uses: '', note: 'Chunky pixels, like an old console', glsl: `
+    vec2 n = asp * mix(420., 60., min(I, 1.)) / S; uv = (floor(uv * n) + .5) / n;` },
+  { id: 'vhs', cat: 'film', name: 'VHS tape', stage: 'screen', uses: '', color: true, note: 'Tracking lines, bleed and wobble', glsl: `
+    float ln2 = floor(uv.y * 240. / S), tr = smoothstep(.985, 1., sin(uv.y * 3. * F - t * .9)), jt = (hash21(vec2(ln2, floor(t * 8.))) - .5) * (.0025 + .03 * tr) * I; vec3 a = texture2D(tColor, mirror(uv + vec2(jt, 0.))).rgb; float y = lum(a); vec3 ch = texture2D(tColor, mirror(uv + vec2(jt + .006 * I, 0.))).rgb; vec3 v = y + (ch - lum(ch)) * 1.25; v = mix(v, vec3(y), tr * .6) + (hash21(uv * 700. + fract(t)) - .5) * .12 + tr * .1; v *= .92 + .08 * sin(uv.y * 900.); col = mix(col, clamp(v * vec3(1.04, 1., .95) + .02, 0., 1.), min(I, 1.));` },
+  { id: 'nightvis', cat: 'film', name: 'Night vision', stage: 'screen', uses: '', color: true, note: 'Green light amplification', glsl: `
+    float l = pow(lum(col), .5) * 1.25 * S; l += (hash21(uv * 900. + fract(t * .7)) - .5) * .13; l *= .94 + .06 * sin(uv.y * 700. * F); vec2 q = (uv - .5) * asp; l *= smoothstep(.95, .45, length(q)); col = mix(col, clamp(vec3(.18, 1., .32) * l, 0., 1.), min(I * 1.5, 1.));` },
+  { id: 'thermal', cat: 'film', name: 'Thermal', stage: 'screen', uses: '', color: true, note: 'Cold blues to white heat', glsl: `
+    float l = clamp(pow(lum(col), .8) * 1.15 * S - depth * .0006, 0., 1.); vec3 h = l < .25 ? mix(vec3(.02, 0., .12), vec3(.25, 0., .55), l * 4.) : l < .5 ? mix(vec3(.25, 0., .55), vec3(.85, .12, .3), l * 4. - 1.) : l < .75 ? mix(vec3(.85, .12, .3), vec3(1., .7, .1), l * 4. - 2.) : mix(vec3(1., .7, .1), vec3(1., 1., .92), l * 4. - 3.); col = mix(col, h, min(I * 1.5, 1.));` },
+  { id: 'comic', cat: 'film', name: 'Comic ink', stage: 'screen', uses: '', color: true, note: 'Black outlines and printed dots', glsl: `
+    vec2 e = 1.4 * S / (900. * asp); float gx = lum(texture2D(tColor, uv + vec2(e.x, 0.)).rgb) - lum(texture2D(tColor, uv - vec2(e.x, 0.)).rgb), gy = lum(texture2D(tColor, uv + vec2(0., e.y)).rgb) - lum(texture2D(tColor, uv - vec2(0., e.y)).rgb); float ink = smoothstep(.07, .2, length(vec2(gx, gy))), l = lum(col); vec3 f = floor(col * 5. + .5) / 5.; f = mix(vec3(lum(f)), f, 1.5); vec2 dq = fract(rot(.6) * uv * asp * 130. * F) - .5; f *= mix(1., .72, smoothstep(.62, .3, l) * step(length(dq), .5 * sqrt(1. - l) * .8)); col = mix(col, clamp(f, 0., 1.) * (1. - ink), min(I * 1.4, 1.));` },
+  { id: 'noir', cat: 'film', name: 'Film noir', stage: 'screen', uses: '', color: true, note: 'Hard black and white with grain', glsl: `
+    float l = lum(col); l = smoothstep(.04, .82, l); l += (hash21(uv * 800. + fract(t)) - .5) * .11 * S; l *= 1. - .55 * smoothstep(.3, .9, length((uv - .5) * asp)); col = mix(col, vec3(l), min(I * 1.5, 1.));` },
 ];
 
 export const EFFECT = Object.fromEntries(EFFECTS.map((e) => [e.id, e]));
