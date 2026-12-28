@@ -23,7 +23,7 @@ if (uSSS > .5 && ${mask}) { vec3 Ls = normalize((viewMatrix * vec4(uSunDir, 0.))
 #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
   sd = getShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize, 1., directionalLightShadows[0].shadowBias * 6., directionalLightShadows[0].shadowRadius, vDirectionalShadowCoord[0]);
 #endif
-  float vl = max(dot(geometryViewDir, -Ls), 0.); ${kind === 'leaf' ? 'reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.15, 1.3, .3) * uSunCol * (max(-nl, 0.) * .5 + pow(vl, 5.) * 1.4) * mix(.25, 1., sd) * .42;' : 'float wr = max(smoothstep(-.5, .2, nl) - max(nl, 0.), 0.), rim = pow(1. - abs(dot(geometryNormal, geometryViewDir)), 2.); reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1., .26, .13) * uSunCol * (wr * .22 * mix(.35, 1., sd) + pow(vl, 3.) * rim * .5 * mix(.2, 1., sd));'} }`;
+  float vl = max(dot(geometryViewDir, -Ls), 0.); ${kind === 'leaf' ? 'reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.15, 1.3, .3) * uSunCol * (max(-nl, 0.) * .5 + pow(vl, 5.) * 1.4) * mix(.25, 1., sd) * .42;' : 'float wr = max(smoothstep(-.5, .2, nl) - max(nl, 0.), 0.), rim = pow(1. - abs(dot(geometryNormal, geometryViewDir)), 2.); reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1., .4, .26) * uSunCol * (wr * .16 * mix(.35, 1., sd) + pow(vl, 3.) * rim * .22 * mix(.2, 1., sd));'} }`;
 
 const PROJECT = (lit) => /* glsl */`
 vec4 wp4 = vec4(transformed, 1.);
@@ -114,7 +114,9 @@ const PROP_FRAG = /* glsl */`
   diffuseColor.rgb = vCol * tc; roughT = clamp(vMat.y * mix(1., tr, .6), .04, 1.); metalT = vMat.z; aoT = ta; nTex = tn * .7;
   float up = clamp(vN0.y, 0., 1.);
   #ifdef HAS_TINT
-  if (ly > 19.5) { diffuseColor.rgb = vTint; roughT = vMat.y; nTex = vec2(0.); aoT = 1.; }
+  if (ly > 19.5) { float seed = fract(vState.w), pd = length(vWorld1 - cameraPosition), nr = smoothstep(22., 5., pd); vec2 fc = floor(vMUv * 700.); vec2 fl = vec2(fract(sin(dot(fc, vec2(12.9898, 78.233))) * 43758.5453), fract(sin(dot(fc, vec2(39.346, 11.135))) * 24634.6345)) - .5; float vw = clamp(dot(normalize(cameraPosition - vWorld1), vN0), 0., 1.); // metallic flakes under a clear coat, darker at glancing angles
+    diffuseColor.rgb = vTint * mix(.72, 1.06, vw); roughT = vMat.y * (.85 + .3 * vnoise2(vMUv * 2.3 + seed * 9.)); nTex = fl * .1 * nr * step(.35, seed); diffuseColor.rgb *= 1. + (fl.x * fl.x * 4. - .3) * .22 * nr * step(.35, seed); aoT = 1.;
+    float low = smoothstep(.85, .18, vWorld0.y) * (.35 + .65 * vnoise2(vMUv * 5. + seed * 40.)) + .25 * smoothstep(.55, .9, vnoise2(vMUv * 1.7 + seed * 17.)), dirt = clamp(low * (.18 + .75 * seed), 0., .75) * (1. - .6 * uWet); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.19, .165, .135), dirt); roughT = mix(roughT, .85, dirt); metalT *= 1. - dirt; }
   if (vDmg > .015) { float sc = smoothstep(.02, .28, vDmg) * smoothstep(.42, .7, vnoise2(vMUv * 13.) * .6 + vnoise2(vMUv * 47.) * .4); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.20, .20, .21), sc); roughT = mix(roughT, .6, sc); }
   diffuseColor.rgb *= 1. - .94 * vBurn; roughT = mix(roughT, .95, vBurn);
   #endif

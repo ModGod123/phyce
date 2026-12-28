@@ -6,7 +6,7 @@ A first-person and third-person city you can walk and drive, with a hallucinatio
 
 ## Play
 
-Unzip `PHYCE-1.2.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-1.2.0.exe` to install it. Windows 10 or 11, 64-bit, with a dedicated graphics card recommended. The game isn't code-signed, so Windows SmartScreen may ask you to confirm: choose **More info**, then **Run anyway**.
+Unzip `PHYCE-1.3.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-1.3.0.exe` to install it. Windows 10 or 11, 64-bit, with a dedicated graphics card recommended. The game isn't code-signed, so Windows SmartScreen may ask you to confirm: choose **More info**, then **Run anyway**.
 
 | Key | Does |
 | --- | --- |
@@ -20,9 +20,9 @@ Unzip `PHYCE-1.2.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-1.2.0.e
 | `,` `.` | Previous and next preset |
 | `[` `]`, Alt + wheel | Weaker or stronger |
 | N, X, T | Normal vision, randomize, quick effect bar (then 1 to 8) |
-| B | Garage: seven vehicles, any color |
+| B | Garage: nine vehicles, any color |
 | G, E, Q | Manual gearbox on or off, shift up, shift down |
-| L, H, R | Headlights, horn, flip the car upright |
+| L, H, R | Headlights, horn (siren in a police car), flip the car upright |
 | `~` | Dev menu |
 | Left click | Punch, shoot, throw, smoke or take what you're holding |
 | Right click, R | Aim, reload (or flip your car if your hands are empty) |
@@ -38,8 +38,9 @@ Cars have drivers, and sometimes passengers. Shoot the driver and the car rolls 
 
 Press `~` for the dev menu:
 
-- **Items** gives you a pistol, SMG, shotgun, assault rifle, sniper rifle, rocket launcher, grenades, cigarettes, joints, blunts, pills, LSD, shrooms and a bong. All of them work on foot and from a car.
+- **Items** gives you any of 30 things. Guns: pistol, revolver, stun gun, SMG, shotgun, sawn-off, assault rifle, battle rifle, machine gun, minigun, sniper rifle, grenade launcher, rocket launcher. Also a bat, a knife, grenades and molotovs, plus cigarettes, cigars, joints, blunts, a vape, a glass pipe, a bong, a rolling kit, brownies, shroom tea, pills, LSD and shrooms.
 - **Player** has invincibility, flying, super punch, speed, jump, gravity, slow motion and teleports.
+- **Police and gangs** switches each on or off, sets your wanted level, and starts fights.
 - **People** sets the chance that someone you punch fights back (10% to start), head size, crowds and riots.
 - **Cars** spawns, repairs, launches and blows up cars, and changes power and grip.
 - **Crashes** adjusts how cars bend: softness, strength, springiness, dent size, fragility, and what is allowed to break. Presets run from Realistic to Tank and Jelly.
@@ -47,6 +48,34 @@ Press `~` for the dev menu:
 - **Visuals** has night vision, thermal, VHS, comic, pixel and noir filters, plus wireframe.
 
 Crash and substance settings are saved. Cheats switch off when you close the game.
+
+## Gangs and police
+
+Four gangs hold their own corners: Moss Street, Nine Lanterns, Harbor Kings and The Violets. Their turf is colored on the map. They leave you alone until you hurt one of them or hold a gun on them; then the whole crew comes. Start with fists and they fight with fists, bats and knives; bring a gun, or keep it going, and theirs come out too. Beat a crew and you can take what they dropped.
+
+The police work on five stars, shown at the top right. Crimes count when an officer sees them or a passer-by gets a call through.
+
+| Stars | What comes |
+| --- | --- |
+| 1 | One car. Officers try to arrest you, and shoot only if you're armed |
+| 2 | More cars, and they shoot |
+| 3 | Shotguns, ramming and roadblocks |
+| 4 | Response vans with armored officers, and a helicopter with a searchlight |
+| 5 | Everything, with rifles |
+
+Get out of sight and the stars blink while they search the blue circle on the map. Stay hidden and they give up. The **Police and gangs** page of the dev menu turns either one off, sets your stars, and brings a crew to you.
+
+## Graphics
+
+Settings opens beside the live city, so you see each change as you make it. The presets are Potato, Low, Medium, High, Ultra, Cinematic and Custom; change anything and it's kept as Custom, ready to come back to.
+
+- **Light:** sun shadows, soft edges, golden hour, moving sun, ambient occlusion, reflections, light through skin and leaves
+- **Air and sky:** realistic scattering sky, volumetric clouds, volumetric fog, sun shafts
+- **Camera:** bloom, motion blur, depth of field, ACES tone mapping, color grading with five looks, dynamic exposure, vignette, chromatic aberration, film grain
+- **Quality:** effects, edge smoothing (FXAA, 2× to 8× MSAA, or both), textures, particles, smoke, render resolution, view distance, detail distance, crowd size
+- **Comfort:** field of view, camera motion, look smoothing, flash limiting
+
+`node test/effects.mjs` renders the city with each switch on and off and fails if the picture doesn't change.
 
 Worth finding: the four-level car park, the gallery with its mezzanine, the bandstand, and the observation deck (look for the gold lift doors on the tallest tower).
 
@@ -71,7 +100,7 @@ GitHub also builds both files on every push: open the **Actions** tab, pick the 
 | `src/trip` | The hallucination engine: effect registry, shader builder, presets, palettes |
 | `src/core` | Render pipeline, materials, generated textures, settings, saves |
 | `src/world` | City generator, sky, weather, people and their animation |
-| `src/play` | Vehicle and walking physics, traffic, car shapes, crash damage, ragdolls, weapons, hands, items |
+| `src/play` | Vehicle and walking physics, traffic, car shapes, crash damage, ragdolls, weapons, hands, items, gangs, police |
 | `src/audio` | Synthesized sound, psychedelic audio effects, playlist |
 | `src/ui` | Menus, editor, HUD |
 | `electron` | Desktop window and save files |

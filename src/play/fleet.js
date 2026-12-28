@@ -26,7 +26,7 @@ export class Fleet {
     const c = { id: nextId++, yaw: ry, type, spec: CARS[type], mode, pos: new THREE.Vector3(x, y, z), quat: new THREE.Quaternion().setFromAxisAngle(UP, ry), tint: new THREE.Color(this.R.pick(PAINT)), light: 0, brake: 0, rev: 0, seed: this.R(), wheel: [0, 0, 0, 0], wy: null, steer: 0, speed: 0, body: null };
     if (c.spec.police) c.tint.set(type === 'swat' ? '#1a1d22' : '#e9ebe8'); this.cars.push(c); return c;
   }
-  remove(c) { c.crew = null; const i = this.cars.indexOf(c); if (i >= 0) this.cars.splice(i, 1); this.damage?.repair(c); }
+  remove(c) { if (c.ai) this.retire?.(c); c.crew = null; const i = this.cars.indexOf(c); if (i >= 0) this.cars.splice(i, 1); this.damage?.repair(c); }
 
   // ── Traffic
   road(axis, line, a) { return hasRoad(axis, line, a); }

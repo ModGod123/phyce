@@ -38,3 +38,9 @@ test('walking climbs kerbs and stairs, and stops at walls', async () => {
   const stairs = Array.from({ length: 10 }, (_, k) => ({ x: 3 + k * 0.42, y: 0, z: 0, w: 0.44, h: 0.25 * (k + 1), d: 3 })), p = await createPhysics([...stairs, { x: -4, y: 0, z: 0, w: 0.5, h: 3, d: 6 }], []), w = new Walker(p, 0, 0.05, 0), go = (yaw, s) => { for (let t = 0; t < s; t += STEP) { w.step(STEP, { x: 0, y: 1 }, yaw); p.world.step(); } };
   go(-Math.PI / 2, 2.4); assert.ok(w.pos.y > 1.8, `climbed to ${w.pos.y}`); w.teleport(0, 0.05, 0); go(Math.PI / 2, 3); assert.ok(w.pos.x > -3.75 && w.pos.x < -3, `stopped at ${w.pos.x}`);
 });
+
+import { loadSettings, GFX } from '../src/core/settings.js';
+import { STEPS, CRIMES, starsFor } from '../src/play/police.js';
+test('old saves and odd values still give complete graphics settings', () => { const old = loadSettings({ gfx: { preset: 'high', shader: 2, msaa: 4, shadows: 2 }, bob: false }); assert.equal(old.gfx.aa, GFX.high.aa); assert.ok(!('shader' in old.gfx)); const odd = loadSettings({ gfx: { preset: 'nope', aa: 'x', scale: 90, tex: 77, view: -4 } }); assert.deepEqual([odd.gfx.preset, odd.gfx.aa, odd.gfx.scale, odd.gfx.tex, odd.gfx.view], ['custom', 'fxaa', 2, 3, 200]); });
+test('every preset sets every graphics option', () => { const keys = Object.keys(GFX.high).sort(); for (const [id, g] of Object.entries(GFX)) assert.deepEqual(Object.keys(g).sort(), keys, id); });
+test('stars follow trouble', () => { assert.equal(starsFor(0), 0); assert.equal(starsFor(0.99), 0); STEPS.slice(1).forEach((h, i) => assert.equal(starsFor(h), i + 1)); assert.equal(starsFor(999), 5); for (const [k, [add, min]] of Object.entries(CRIMES)) assert.ok(add > 0 && min >= 1 && min <= 5, k); });

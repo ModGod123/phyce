@@ -15,7 +15,9 @@ const BONE_BEGIN = /* glsl */`
 // Kinds: 0 skin, 1 clothes, 2 shoes, 3 hair, 4 eyes. Cloth marked with alpha 160 takes the dye color.
 const FRAG = /* glsl */`
 { vec4 t = texture(uPpl, vPuv); if (vKind > 2.5 && vKind < 3.5) { if (t.a < .38) discard; } diffuseColor.rgb = t.rgb; if (vKind > .5 && vKind < 1.5) diffuseColor.rgb = mix(t.rgb, vDye * (t.rgb / .305), smoothstep(.9, .7, t.a));
-  roughT = vKind < .5 ? .52 : vKind < 1.5 ? .86 : vKind < 2.5 ? .45 : vKind < 3.5 ? .55 : .06; diffuseColor.rgb *= 1. - .3 * uWet * step(.5, vKind) * step(vKind, 1.5); if (vKind > .5 && vKind < 3.) roughT = mix(roughT, .3, uWet * .6); }`;
+  float fd = length(vWorld1 - cameraPosition), nr = smoothstep(9., 1.5, fd); vec2 wq = vPuv.xy * 1024.; // weave in cloth, pores and an uneven sheen on skin
+  if (vKind > .5 && vKind < 1.5) { float wv = sin(wq.x * 2.6) * sin(wq.y * 2.6), fz = vnoise2(wq * .09) - .5; diffuseColor.rgb *= 1. + nr * wv * .07 + fz * .12; } else if (vKind < .5) { float po = vnoise2(wq * 1.7), mo = vnoise2(wq * .06) - .5; diffuseColor.rgb *= 1. + nr * (po - .5) * .07; diffuseColor.r *= 1. + mo * .09; }
+  roughT = vKind < .5 ? .4 + .2 * vnoise2(wq * .05) + .1 * nr * vnoise2(wq * 1.7) : vKind < 1.5 ? .86 : vKind < 2.5 ? .45 : vKind < 3.5 ? .55 : .06; diffuseColor.rgb *= 1. - .3 * uWet * step(.5, vKind) * step(vKind, 1.5); if (vKind > .5 && vKind < 3.) roughT = mix(roughT, .3, uWet * .6); }`;
 export const BUMP = (map, uv, amt) => /* glsl */`
 { vec3 bn = ${map}.xyz * 2. - 1.; bn.xy *= ${amt}; vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition); vec2 dux = dFdx(${uv}), duy = dFdy(${uv}); vec3 q0 = cross(dpy, normal), q1 = cross(normal, dpx), Tn = q0 * dux.x + q1 * duy.x, Bn = -(q0 * dux.y + q1 * duy.y); float dm = max(dot(Tn, Tn), dot(Bn, Bn)); if (dm > 1e-14) normal = normalize(mat3(Tn * inversesqrt(dm), Bn * inversesqrt(dm), normal) * bn); }`;
 

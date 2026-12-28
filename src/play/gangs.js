@@ -3,10 +3,10 @@ import { inPark } from '../world/city.js';
 import { ITEMS } from './items.js';
 // Four invented gangs, each with its color, its corner of the city, and what it carries.
 export const GANGS = [
-  { id: 'moss', name: 'Moss Street', color: '#2f8f4e', at: [-200, 100], arms: ['pistol', 'bat', 'smg', 'pistol', 'knife', 'sawnoff'] },
-  { id: 'lantern', name: 'Nine Lanterns', color: '#c22a2a', at: [200, -100], arms: ['smg', 'pistol', 'knife', 'revolver', 'bat', 'smg'] },
-  { id: 'harbor', name: 'Harbor Kings', color: '#d9a21b', at: [300, 200], arms: ['shotgun', 'bat', 'battle', 'pistol', 'bat', 'revolver'] },
-  { id: 'violet', name: 'The Violets', color: '#7a3fc0', at: [-100, -200], arms: ['pistol', 'smg', 'pistol', 'knife', 'shotgun', 'bat'] },
+  { id: 'moss', name: 'Moss Street', color: '#39704a', at: [-200, 100], arms: ['pistol', 'bat', 'smg', 'pistol', 'knife', 'sawnoff'] },
+  { id: 'lantern', name: 'Nine Lanterns', color: '#96302c', at: [200, -100], arms: ['smg', 'pistol', 'knife', 'revolver', 'bat', 'smg'] },
+  { id: 'harbor', name: 'Harbor Kings', color: '#b98a2c', at: [300, 200], arms: ['shotgun', 'bat', 'battle', 'pistol', 'bat', 'revolver'] },
+  { id: 'violet', name: 'The Violets', color: '#64488f', at: [-100, -200], arms: ['pistol', 'smg', 'pistol', 'knife', 'shotgun', 'bat'] },
 ];
 const KINDS = ['g1', 'g2', 'g3', 'g2', 'g1', 'g3'], TALK = ['“You lost?”', '“Wrong corner, friend.”', '“Oh, it’s like that?”', '“Get him!”'];
 

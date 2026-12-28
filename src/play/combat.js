@@ -31,18 +31,18 @@ export class Combat {
   /** One person's turn, called from the crowd update once they are on their feet. */
   think(p, dt, focus, d) {
     const m = p.mind, g = this.g, sb = this.sb, S = STYLE[m.out ? m.weapon : 'fists'] || STYLE.fists; m.t -= dt; p.dodge.multiplyScalar(Math.exp(-dt * 5)); p.pos.addScaledVector(p.dodge, dt); p.hot = Math.max(0, (p.hot || 0) - dt); const ease = (k, v, r) => { p[k] = (p[k] || 0) + (v - (p[k] || 0)) * Math.min(1, dt * r); };
-    if (p.stun > 0) { p.stun -= dt; p.move *= 0.85; m.aim *= 0.9; this.hold(p, dt); return; } const T = this.mark, dx = T.x - p.pos.x, dz = T.z - p.pos.z, D = Math.hypot(dx, dz) || 0.01;
+    if (p.stun > 0) { m.burst = 0; p.stun -= dt; p.move *= 0.85; m.aim *= 0.9; this.hold(p, dt); return; } const T = this.mark, dx = T.x - p.pos.x, dz = T.z - p.pos.z, D = Math.hypot(dx, dz) || 0.01;
     if (m.t < 0) { m.t = 0.22 + Math.random() * 0.12; m.los = D < 75 && this.clearLine({ x: p.pos.x, y: p.pos.y + 1.6, z: p.pos.z }, T); }
-    if (!m.mad || sb.out) { m.aim = Math.max(0, m.aim - dt * 3); ease('guard', 0, 5); this.idle(p, dt); this.hold(p, dt); return; }
+    if (!m.mad || sb.out) { m.aim = Math.max(0, m.aim - dt * 3); m.burst = 0; ease('guard', 0, 5); this.idle(p, dt); this.hold(p, dt); return; }
     const hand = melee(m.out ? m.weapon : 'fists'), far = m.los ? S[0] * (g.car ? 1.5 : 1) : 0.8; let wx = 0, wz = 0, sp = 0; m.see = m.los ? 0 : m.see + dt; ease('guard', hand && D < 7 ? 1 : 0, 6); p.talk = 0;
     if (hand && g.car && D > 3) { sp = 0; if (D < 16) { wx = dx / D; wz = dz / D; sp = 4.2; } } else if (m.goal && !m.los) { wx = m.goal.x - p.pos.x; wz = m.goal.z - p.pos.z; const l = Math.hypot(wx, wz); if (l < 1.5) sp = 0; else { wx /= l; wz /= l; sp = 4.4; } }
     else if (D > far * (m.los ? 1.15 : 1)) { wx = dx / D; wz = dz / D; sp = D > far + 6 || hand ? 4.6 : 2.4; } else if (!hand && D < far * 0.35) { wx = -dx / D; wz = -dz / D; sp = 2; } else if (!hand) { m.walk = (m.walk || 0) - dt; if (m.walk < 0) { m.walk = 1.2 + Math.random() * 2; m.side = Math.random() < 0.3 ? 0 : -Math.sign(m.side || 1); } wx = (dz / D) * m.side; wz = (-dx / D) * m.side; sp = m.side ? 1.3 : 0; }
     this.go(p, dt, wx, wz, sp); const face = sp > 3 && !(m.los && !hand) ? Math.atan2(-wx, -wz) : Math.atan2(-dx, -dz); p.yaw += wrap(face - p.yaw) * Math.min(1, dt * 9); p.look = null;
     if (hand) { p.swing -= dt; if (D < S[0] + 0.35 && p.swing < 0 && !g.car && Math.abs(focus.y - p.pos.y) < 1.4) { p.swing = 0.8 + Math.random() * 0.6; p.atk = 0.36; p.hand = m.out && m.weapon !== 'fists' ? 1 : -p.hand; const w = m.weapon, armed = m.out && w !== 'fists'; setTimeout(() => { const f = g.focus; if (p.rag || p.gone || p.hp <= 0 || g.car || Math.hypot(f.x - p.pos.x, f.z - p.pos.z) > S[0] + 0.55) return; g.audio.punch(armed ? 1.3 : 1); sb.hurt(armed ? (w === 'knife' ? 17 : 15) : 8, p.pos); g.pitch += 0.05; g.yaw += (Math.random() - 0.5) * 0.14; g.shake = 0.4; }, 150); } this.hold(p, dt); return; }
     // Guns: raise, let the sights settle, fire a burst, breathe.
-    const ready = m.los && D < 62 && Math.abs(wrap(Math.atan2(-dx, -dz) - p.yaw)) < 0.5; m.aim = clamp(m.aim + (ready ? dt * 2.6 : -dt * 1.6), 0, 1); m.cool -= dt;
+    const ready = m.los && D < 62 && Math.abs(wrap(Math.atan2(-dx, -dz) - p.yaw)) < 0.5; if (!ready) m.burst = 0; m.aim = clamp(m.aim + (ready ? dt * 2.6 : -dt * 1.6), 0, 1); m.cool -= dt;
     if (m.mag <= 0) { m.mag = ITEMS[m.weapon].mag; m.cool = Math.min(3.2, ITEMS[m.weapon].reload + 0.6); m.burst = 0; if (D < 25) g.audio.gunClick('magIn'); }
-    if (ready && m.aim > 0.92 && m.cool <= 0 && !sb.dev.ceasefire) { if (m.burst <= 0) m.burst = Math.ceil(S[1] * (0.6 + Math.random() * 0.8)); this.shoot(p, T, D, S); m.burst--; m.mag--; m.cool = m.burst > 0 ? 60 / ITEMS[m.weapon].rpm * 1.15 : S[2] * (0.7 + Math.random() * 0.9); }
+    if (ready && m.aim > 0.92 && m.cool <= 0 && !sb.dev.ceasefire) { if (m.burst <= 0 && this.list.filter((o) => o.mind.burst > 0 && !o.rag && o.hp > 0).length >= 3 + (this.g.sb.police?.stars > 3 ? 1 : 0)) { m.cool = 0.3 + Math.random() * 0.5; this.hold(p, dt); return; } if (m.burst <= 0) m.burst = Math.ceil(S[1] * (0.6 + Math.random() * 0.8)); this.shoot(p, T, D, S); m.burst--; m.mag--; m.cool = m.burst > 0 ? 60 / ITEMS[m.weapon].rpm * 1.15 : S[2] * (0.7 + Math.random() * 0.9); }
     this.hold(p, dt);
   }
   /** Steps towards a direction, feeling along walls and keeping off each other's toes. */
