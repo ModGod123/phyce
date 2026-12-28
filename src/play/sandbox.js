@@ -63,7 +63,8 @@ export class Sandbox {
   }
   recoil(p, by, side = Math.random() < 0.5 ? 1 : -1) { p.flinch = 0.42; p.flinchBy = by; p.hitSide = side; }
   alarm(p, r) { this.g.people.scare(p.x, p.z, r); }
-  hurt(n, from = null) { if (this.dev.god || this.out) return; this.hp -= n; this.hurtT = 0; this.g.emit('hurt', n, from); if (this.hp > 0) return; this.out = true; this.hp = 1; const hunted = this.police.stars > 0 || this.gangs.crews.some((c) => c.mad); if (hunted) this.g.emit('stamp', 'Knocked out'); this.g.fade(() => { this.hp = 100; this.out = false; for (const p of this.g.people.list) p.fight = false; if (this.g.car) this.g.leaveCar(true); if (hunted) { this.police.wipe(); this.gangs.calm(); this.g.emit('stars', 0); this.g.phys.stream(38, -52); this.g.walker.teleport(38, 0.15, -52); } this.g.emit('toast', 'You blacked out, and came round a little later.'); }, hunted ? 1300 : 330); }
+  /** Running out of health cuts straight to black; the player wakes up as it fades back in. */
+  hurt(n, from = null) { if (this.dev.god || this.out) return; this.hp -= n; this.hurtT = 0; this.g.emit('hurt', n, from); if (this.hp > 0) return; this.out = true; this.hp = 1; const hunted = this.police.stars > 0 || this.gangs.crews.some((c) => c.mad); this.g.emit('blackout', () => { this.hp = 100; this.out = false; for (const p of this.g.people.list) p.fight = false; if (this.g.car) this.g.leaveCar(true); if (hunted) { this.police.wipe(); this.gangs.calm(); this.g.emit('stars', 0); this.g.phys.stream(38, -52); this.g.walker.teleport(38, 0.15, -52); } }); }
 
   // ── Bullets
   /** First thing along a ray: person, ragdoll, car, loose object or building. */

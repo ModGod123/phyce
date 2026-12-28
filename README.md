@@ -6,7 +6,7 @@ A first-person and third-person city you can walk and drive, with a hallucinatio
 
 ## Play
 
-Unzip `PHYCE-1.3.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-1.3.0.exe` to install it. Windows 10 or 11, 64-bit, with a dedicated graphics card recommended. The game isn't code-signed, so Windows SmartScreen may ask you to confirm: choose **More info**, then **Run anyway**.
+Unzip `PHYCE-1.4.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-1.4.0.exe` to install it. Windows 10 or 11, 64-bit, with a dedicated graphics card recommended. The game isn't code-signed, so Windows SmartScreen may ask you to confirm: choose **More info**, then **Run anyway**.
 
 | Key | Does |
 | --- | --- |
@@ -64,6 +64,8 @@ The police work on five stars, shown at the top right. Crimes count when an offi
 | 5 | Everything, with rifles |
 
 Get out of sight and the stars blink while they search the blue circle on the map. Stay hidden and they give up. The **Police and gangs** page of the dev menu turns either one off, sets your stars, and brings a crew to you.
+
+If you run out of health the screen goes black at once, then fades back in as you wake up. `Esc` pauses and shows a map of the whole city.
 
 ## Graphics
 
