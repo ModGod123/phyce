@@ -1,0 +1,25 @@
+name: Build Windows game
+on:
+  push: { branches: [main], tags: ['v*'] }
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run test:unit
+      - run: npm run dist
+      - name: Launch the packaged game
+        run: node test/electron.mjs
+        env: { PHYCE_BIN: 'release/win-unpacked/PHYCE.exe', DBG: '1' }
+        timeout-minutes: 12
+      - uses: actions/upload-artifact@v4
+        with: { name: PHYCE-windows, path: 'release/PHYCE-*', if-no-files-found: error }
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: gh release create "${{ github.ref_name }}" (Get-ChildItem release/PHYCE-*.zip, release/PHYCE-*.exe) --generate-notes
+        env: { GH_TOKEN: '${{ github.token }}' }
