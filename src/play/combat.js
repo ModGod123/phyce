@@ -8,7 +8,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.Mat
 const HANG = E(Math.PI / 2, 0, 0), GRIP = V(-0.0106, -0.0444, 0.1111), GRIPQ = E(-0.024, -0.605, 0.063).multiply(HANG), GRIPI = GRIPQ.clone().invert(), UNDER = V(-0.052, -0.052, 0.062), UNDERQ = E(-0.12, -0.72, 1.32).multiply(HANG), CUP = V(-0.0771, -0.0669, 0.034), CUPQ = E(-0.209, -0.844, 1.118).multiply(HANG);
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = V(), ONE = V(1, 1, 1);
 // How each weapon is used by somebody else: distance they like, rounds per burst, pause between bursts, and how much a hit takes from the player.
-const STYLE = { pistol: [11, 3, 1.0, 9], revolver: [11, 2, 1.5, 15], stun: [6, 1, 3, 12], smg: [9, 7, 1.1, 5], sawnoff: [6, 1, 1.7, 5], shotgun: [7, 1, 1.5, 5], rifle: [17, 5, 1.0, 8], battle: [16, 4, 1.2, 10], lmg: [18, 12, 1.6, 7], sniper: [40, 1, 2.6, 34], fists: [1.1], bat: [1.35], knife: [1.15] };
+const STYLE = { pistol: [11, 3, 1.0, 9], revolver: [11, 2, 1.5, 15], stun: [6, 1, 3, 12], smg: [9, 7, 1.1, 5], sawnoff: [6, 1, 1.7, 5], shotgun: [7, 1, 1.5, 5], rifle: [17, 5, 1.0, 8], battle: [16, 4, 1.2, 10], lmg: [18, 12, 1.6, 7], sniper: [40, 1, 2.6, 34], fists: [1.1], bat: [1.35], knife: [1.15], machete: [1.25] };
 export const street = (v) => Math.abs((((v % 100) + 100) % 100) - 50) < 9.4;
 export const groundAt = (x, z) => (street(x) || street(z) ? 0 : KERB);
 const melee = (w) => ITEMS[w]?.cls === 'melee' || w === 'fists';
@@ -17,7 +17,7 @@ const melee = (w) => ITEMS[w]?.cls === 'melee' || w === 'fists';
 export class Combat {
   constructor(game, sb) { this.g = game; this.sb = sb; this.list = []; this.pools = {}; this.t = 0; game.people.actors = this.list; }
   add(kind, x, z, o = {}) {
-    const g = this.g, p = o.person || g.people.make(kind); Object.assign(p, { move: 0, cur: 0, texts: false, phone: 0, panic: 0, fight: false, hp: o.hp || 100, gone: false, up: 1, fromT: 0, scared: 0, swing: 0.5 }); p.mind = { team: o.team, weapon: o.weapon || 'fists', out: false, mad: false, aim: 0, cool: 0.6 + Math.random() * 0.8, burst: 0, mag: 0, see: 0, acc: o.acc ?? 0.5, home: o.home || null, side: Math.random() < 0.5 ? -1 : 1, t: Math.random(), lie: 0, chat: Math.random() * 9 }; p.mind.mag = ITEMS[p.mind.weapon]?.mag || 0;
+    const g = this.g, p = o.person || g.people.make(kind); Object.assign(p, { move: 0, cur: 0, texts: false, phone: 0, panic: 0, fight: false, hp: o.hp || 100, gone: false, up: 1, fromT: 0, scared: 0, swing: 0.5, cuts: null, wounds: null, tear: null, bleed: 0, pooled: false }); p.mind = { team: o.team, weapon: o.weapon || 'fists', out: false, mad: false, aim: 0, cool: 0.6 + Math.random() * 0.8, burst: 0, mag: 0, see: 0, acc: o.acc ?? 0.5, home: o.home || null, side: Math.random() < 0.5 ? -1 : 1, t: Math.random(), lie: 0, chat: Math.random() * 9 }; p.mind.mag = ITEMS[p.mind.weapon]?.mag || 0;
     if (o.dye) p.dye = new THREE.Color(o.dye); p.pos.set(x, groundAt(x, z), z); if (o.yaw !== undefined) p.yaw = o.yaw; this.list.push(p); return p;
   }
   remove(p) { const i = this.list.indexOf(p); if (i >= 0) this.list.splice(i, 1); if (p.rag) this.sb.rags.stop(p); p.gone = true; p.reachL = p.reachR = null; }

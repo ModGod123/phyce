@@ -1,20 +1,21 @@
 import * as THREE from 'three';
 import { rng } from '../core/geo.js';
 import { signal, inPark, KERB } from './city.js';
-import { WALKERS, ROWS } from './cast.js';
+import { WALKERS, ROWS, WIDTH } from './cast.js';
 import { pose, locals, NB } from './anim.js';
 import { seatOf } from '../play/carmesh.js';
 import { Geo, L } from '../core/geo.js';
 import { looseMaterial } from '../core/materials.js';
+import { remains, piece } from '../play/gore.js';
 
 const ROBE = ['#5440a8', '#2f5cb8', '#8a3490', '#2b8570', '#ad3040'], HANG = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2), HOLD = [-1, 1].map((m) => new THREE.Quaternion().setFromEuler(new THREE.Euler(0.3, m * -0.45, m * -0.75, 'YXZ')).multiply(HANG)), GRASP = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.05, 0.1, 0.1, 'YXZ')).multiply(HANG);
-const DYE = ['#b23a2a', '#26466d', '#d9d4c4', '#2f2f33', '#5f7a55', '#c0922f', '#7d4a6e', '#3f7480', '#c9c9cc', '#5a3a2c', '#8f1f2f', '#1d5c4a'], WIDTH = NB * 12, V0 = new THREE.Vector3();
+const DYE = ['#b23a2a', '#26466d', '#d9d4c4', '#2f2f33', '#5f7a55', '#c0922f', '#7d4a6e', '#3f7480', '#c9c9cc', '#5a3a2c', '#8f1f2f', '#1d5c4a'], BODY = NB * 12, V0 = new THREE.Vector3();
 
 export class People {
   constructor(count, cast) {
     this.R = rng(31); this.group = new THREE.Group(); this.list = []; this.t = 0; this.max = count; this.cast = cast; this.extra = []; this.frame = 0;
     // One instanced mesh per body and level of detail
-    this.pools = Object.fromEntries(Object.entries(cast.who).map(([k, w]) => [k, w.lod.map((g, l) => { const n = k === 'w1' ? 12 : 40, m = new THREE.InstancedMesh(g, cast.mat, n), at = (name, s) => g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(n * s), s)); at('aInst', 2); at('aDye', 3); m.customDepthMaterial = cast.dep; m.castShadow = l < 2; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.visible = false; this.group.add(m); return m; })]));
+    this.pools = Object.fromEntries(Object.entries(cast.who).map(([k, w]) => [k, w.lod.map((g, l) => { const n = k === 'w1' ? 12 : 40, m = new THREE.InstancedMesh(g, cast.mat, n), at = (name, s) => g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(n * s), s)); at('aInst', 4); at('aDye', 3); m.customDepthMaterial = cast.dep; m.castShadow = l < 2; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.visible = false; this.group.add(m); return m; })]));
     for (let k = 0; k < count; k++) { const p = this.make(WALKERS[k % WALKERS.length]); this.respawn(p, { x: 0, z: 50 }, 10, 170); this.list.push(p); }
     this.player = this.make('p1'); Object.assign(this.player, { dye: new THREE.Color('#5b6672'), h: 1, show: false });
     this.props = looseMaterial(); const ph = new Geo(); ph.set({ color: '#15171a', rough: 0.25 }).box(0, -0.075, 0, 0.074, 0.15, 0.009, { faces: 'nsewtb' }); ph.set({ color: '#9fd0ff', glow: 0.5, rough: 0.1 }).box(0, -0.069, 0.0052, 0.066, 0.138, 0.0004, { faces: 's' }); this.phones = new THREE.InstancedMesh(ph.build(), this.props, 24); this.phones.frustumCulled = false; this.phones.count = 0; this.group.add(this.phones);
@@ -38,7 +39,7 @@ export class People {
   make(kind) { const R = this.R; return { kind, rig: this.cast.who[kind].rig, seed: R(), pos: new THREE.Vector3(), yaw: 0, phase: R() * 6, move: 1, air: 0, up: 1, speed: R.range(1.05, 1.65), h: R.range(0.94, 1.05), dye: new THREE.Color(R.pick(DYE)), show: true, dodge: new THREE.Vector3(), alert: R() < 0.35, texts: R() < 0.16, hp: 100, panic: 0, fight: false, atk: 0, hand: 1, rag: null }; }
   corner(b, k, inset) { const [sx, sz] = [[-1, -1], [1, -1], [1, 1], [-1, 1]][k]; return [b[0] * 100 + sx * (40.6 - inset), b[1] * 100 + sz * (40.6 - inset)]; }
   respawn(p, focus, r0, r1) {
-    const R = this.R; for (let t = 0; t < 40; t++) { const b = [R.int(-4, 4), R.int(-4, 4)], k = R.int(0, 3); p.inset = R.range(2, 3.4); const A = this.corner(b, k, p.inset), k2 = (k + 1) % 4, B = this.corner(b, k2, p.inset), f = R(); const x = A[0] + (B[0] - A[0]) * f, z = A[1] + (B[1] - A[1]) * f, d = Math.hypot(x - focus.x, z - focus.z); if (d < r0 || d > r1 || inPark(x, z, -6)) continue; Object.assign(p, { block: b, corner: k, next: k2, cross: false }); p.pos.set(x, KERB, z); Object.assign(p, { up: 1, fromT: 0, atk: 0, guard: 0, flinch: 0, scared: 0, hp: 100, panic: 0, fight: false, gone: false, M: null }); p.dodge.set(0, 0, 0); return; }
+    const R = this.R; for (let t = 0; t < 40; t++) { const b = [R.int(-4, 4), R.int(-4, 4)], k = R.int(0, 3); p.inset = R.range(2, 3.4); const A = this.corner(b, k, p.inset), k2 = (k + 1) % 4, B = this.corner(b, k2, p.inset), f = R(); const x = A[0] + (B[0] - A[0]) * f, z = A[1] + (B[1] - A[1]) * f, d = Math.hypot(x - focus.x, z - focus.z); if (d < r0 || d > r1 || inPark(x, z, -6)) continue; Object.assign(p, { block: b, corner: k, next: k2, cross: false }); p.pos.set(x, KERB, z); Object.assign(p, { up: 1, fromT: 0, atk: 0, guard: 0, flinch: 0, scared: 0, hp: 100, panic: 0, fight: false, gone: false, M: null, cuts: null, wounds: null, tear: null, bleed: 0, pooled: false }); p.dodge.set(0, 0, 0); return; }
   }
   choose(p) { // at a corner: keep walking round the block, or cross one of the two streets
     const R = this.R, b = p.block, k = p.next; p.corner = k; const r = R(); if (r < 0.45) { p.next = R() < 0.5 ? (k + 1) % 4 : (k + 3) % 4; p.cross = false; return; }
@@ -93,8 +94,8 @@ export class People {
     const one = (p, i) => {
       if (!p.show || row >= ROWS) return; const dx = p.pos.x - cp.x, dz = p.pos.z - cp.z, d = Math.hypot(dx, p.pos.y - cp.y, dz); if (p !== this.player && (d > dist || (d > 14 && dx * fx + dz * fz < -8))) return;
       if (!p.rag && (!p.M || d < 28 || (this.frame + i) % (d < 60 ? 2 : 4) === 0)) pose(p, time, this.headScale || 1); const q = this.detail || 1, l = d < 15 * q || p === this.player ? 0 : d < 48 * q ? 1 : 2, m = this.pools[p.kind][l], n = m.count, g = m.geometry.attributes; if (n >= g.aDye.count) return; m.count++;
-      const o = p.rag ? p.rag.origin : p.pos; m.setMatrixAt(n, M.makeTranslation(o.x, o.y, o.z)); g.aInst.setXY(n, row, this.cast.who[p.kind].layer); g.aDye.setXYZ(n, p.dye.r, p.dye.g, p.dye.b); D.set(p.M, row * WIDTH); row++;
-    }; let ph = 0; one(this.player, 0); this.extra.forEach(one); for (const p of this.wizards) { const n = row; one(p, 0); p.staff.visible = row > n; if (row > n) { p.staff.position.set(p.pos.x + p.bp[24] - Math.cos(p.yaw) * 0.02 - Math.sin(p.yaw) * 0.085, p.pos.y, p.pos.z + p.bp[26] + Math.sin(p.yaw) * 0.02 - Math.cos(p.yaw) * 0.085); p.staff.rotation.y = p.yaw; } } (this.active || this.list).forEach((p, i) => { if (!p.gone) one(p, i); });
+      const o = p.rag ? p.rag.origin : p.pos; put(p, m, n, g, o, p.cuts?.length ? remains(p) : p.M); if (p.cuts) for (const c of p.cuts) if (!c.hide && row < ROWS && m.count < g.aDye.count) put(p, m, m.count++, g, o, piece(p, c));
+    }, put = (p, m, n, g, o, B) => { m.setMatrixAt(n, M.makeTranslation(o.x, o.y, o.z)); const W = p.wounds; g.aInst.setXYZW(n, row, this.cast.who[p.kind].layer, W ? W.length / 4 : 0, p.ghost || 0); g.aDye.setXYZ(n, p.dye.r, p.dye.g, p.dye.b); D.set(B, row * WIDTH); if (W) D.set(W, row * WIDTH + BODY); row++; }; let ph = 0; one(this.player, 0); this.extra.forEach(one); for (const p of this.wizards) { const n = row; one(p, 0); p.staff.visible = row > n; if (row > n) { p.staff.position.set(p.pos.x + p.bp[24] - Math.cos(p.yaw) * 0.02 - Math.sin(p.yaw) * 0.085, p.pos.y, p.pos.z + p.bp[26] + Math.sin(p.yaw) * 0.02 - Math.cos(p.yaw) * 0.085); p.staff.rotation.y = p.yaw; } } (this.active || this.list).forEach((p, i) => { if (!p.gone) one(p, i); }); this.phantoms?.forEach(one); this.folk?.forEach(one);
     for (const p of this.active || this.list) if (p.phone > 0.6 && !p.rag && !p.gone && p.M && ph < 24 && p.pos.distanceTo(cp) < 35) { const b = 17 * 4, q = this.Qp ||= new THREE.Quaternion(), v = V0.set(-0.03, -0.1, -0.03).applyQuaternion(q.set(p.bq[b], p.bq[b + 1], p.bq[b + 2], p.bq[b + 3])); this.phones.setMatrixAt(ph++, M.compose(v.add(p.pos).add({ x: p.bp[51], y: p.bp[52], z: p.bp[53] }), q.multiply(this.Qf ||= new THREE.Quaternion().setFromEuler(new THREE.Euler(2.7, 0.5, 0))), (this.One ||= new THREE.Vector3(1, 1, 1)))); } this.phones.count = ph; if (ph) this.phones.instanceMatrix.needsUpdate = true;
     for (const k in this.pools) for (const m of this.pools[k]) { m.visible = m.count > 0; if (!m.count) continue; m.instanceMatrix.needsUpdate = true; m.geometry.attributes.aInst.needsUpdate = m.geometry.attributes.aDye.needsUpdate = true; } if (row) this.cast.tex.needsUpdate = true;
   }

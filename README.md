@@ -6,7 +6,7 @@ A first-person and third-person city you can walk and drive, with a hallucinatio
 
 ## Play
 
-Unzip `PHYCE-1.4.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-1.4.0.exe` to install it. Windows 10 or 11, 64-bit, with a dedicated graphics card recommended. The game isn't code-signed, so Windows SmartScreen may ask you to confirm: choose **More info**, then **Run anyway**.
+Unzip `PHYCE-1.5.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-1.5.0.exe` to install it. Windows 10 or 11, 64-bit, with a dedicated graphics card recommended. The game isn't code-signed, so Windows SmartScreen may ask you to confirm: choose **More info**, then **Run anyway**.
 
 | Key | Does |
 | --- | --- |
@@ -30,6 +30,23 @@ Unzip `PHYCE-1.4.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-1.4.0.e
 
 Every key can be changed under Controls.
 
+## Story
+
+Eight chapters, from the main menu. You have five dollars, a man in the park has one tab of LSD, and your couch is across the street behind the red door. After the second chapter his bag is open: everything in it costs $5, and the gangs have full pockets.
+
+- The gold marker shows where to go. In a conversation, press a number to answer and `Esc` to skip a line.
+- The story saves itself at every step. Dying puts you back at the start of the step you were on.
+- Finished chapters can be replayed from the **Story** page. There are two endings, and the city stays open afterwards.
+- **N** still returns to normal vision at any moment and never blocks the story.
+
+`node test/story.mjs` plays the whole thing twice, once to each ending.
+
+## Home
+
+The red door with the two plant pots, on the east side of the park, is yours in the sandbox too. Press F on the couch to sit. Smoke stays in the room and builds up; enough of it gets you high by itself. The higher you are, the more company you have.
+
+The room is built in `src/story/places.js`. Its three posters are canvases, ready to be swapped for pictures.
+
 ## Sandbox
 
 You start with bare hands. Five wizards stand somewhere in the city; find one, press F, and they hand you free things to smoke or take. In the inventory (I) you drag items between the bag and the nine slots, or out of the window to drop them.
@@ -38,16 +55,17 @@ Cars have drivers, and sometimes passengers. Shoot the driver and the car rolls 
 
 Press `~` for the dev menu:
 
-- **Items** gives you any of 30 things. Guns: pistol, revolver, stun gun, SMG, shotgun, sawn-off, assault rifle, battle rifle, machine gun, minigun, sniper rifle, grenade launcher, rocket launcher. Also a bat, a knife, grenades and molotovs, plus cigarettes, cigars, joints, blunts, a vape, a glass pipe, a bong, a rolling kit, brownies, shroom tea, pills, LSD and shrooms.
+- **Items** gives you any of 42 things. Guns: pistol, revolver, stun gun, SMG, shotgun, sawn-off, assault rifle, battle rifle, machine gun, minigun, sniper rifle, grenade launcher, rocket launcher. Also a bat, a knife, a machete, grenades and molotovs, everything there is to smoke, sniff or swallow, and naloxone, which reverses an opioid overdose. Opioids add up: take too many and you stop breathing.
 - **Player** has invincibility, flying, super punch, speed, jump, gravity, slow motion and teleports.
 - **Police and gangs** switches each on or off, sets your wanted level, and starts fights.
 - **People** sets the chance that someone you punch fights back (10% to start), head size, crowds and riots.
 - **Cars** spawns, repairs, launches and blows up cars, and changes power and grip.
 - **Crashes** adjusts how cars bend: softness, strength, springiness, dent size, fragility, and what is allowed to break. Presets run from Realistic to Tank and Jelly.
+- **Blood and gore** sets how much blood, how far it sprays, its color, how long it stays, and whether arms, legs and heads come off. Presets run from None to Ridiculous, and Paint replaces it with color. The same page is in Settings.
 - **Substances** sets how strong and how long each one is. Normal vision (N) ends all of them at once.
 - **Visuals** has night vision, thermal, VHS, comic, pixel and noir filters, plus wireframe.
 
-Crash and substance settings are saved. Cheats switch off when you close the game.
+Crash, gore and substance settings are saved. Cheats switch off when you close the game.
 
 ## Gangs and police
 
@@ -103,6 +121,7 @@ GitHub also builds both files on every push: open the **Actions** tab, pick the 
 | `src/core` | Render pipeline, materials, generated textures, settings, saves |
 | `src/world` | City generator, sky, weather, people and their animation |
 | `src/play` | Vehicle and walking physics, traffic, car shapes, crash damage, ragdolls, weapons, hands, items, gangs, police |
+| `src/story` | Story Mode, its chapters, the apartment and the other place |
 | `src/audio` | Synthesized sound, psychedelic audio effects, playlist |
 | `src/ui` | Menus, editor, HUD |
 | `electron` | Desktop window and save files |

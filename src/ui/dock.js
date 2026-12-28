@@ -1,14 +1,22 @@
 import * as THREE from 'three';
-import { h, slider, toggle, select, btn } from './dom.js';
+import { h, slider, toggle, seg, btn } from './dom.js';
 import { ITEMS, ORDER, SUBSTANCES, itemGeometry, single } from '../play/items.js';
 import { CRASH_PRESETS, CRASH_RANGES, crashDefaults } from '../play/damage.js';
 import { CARS, CAR_IDS, PAINT } from '../play/carspecs.js';
 import { EFFECTS } from '../trip/effects.js';
 import { WEATHERS } from '../world/sky.js';
 import { GANGS } from '../play/gangs.js';
+import { GORE_PRESETS, GORE_RANGES, goreDefaults } from '../play/gore.js';
 
 const pct = (v) => Math.round(v * 100) + '%', times = (v) => '×' + v.toFixed(2);
 const PLACES = [['Central park', 0, 20], ['Downtown lift', 66, 0], ['Gallery', -100, 38], ['Car park', 58, -100], ['Plaza', 0, -76], ['The yards', -340, 240], ['Waterfront', 455, 0]];
+/** Every blood and gore control. The dev menu and the settings pages both show this. */
+export function goreControls(g, again) {
+  const S = g.sb, C = S.cfg.gore, set = (k) => (v) => { C[k] = v; g.saveSettings(); }, T = (k, n, note) => toggle(n, C[k], (v) => { set(k)(v); if (k === 'on') again(); }, note), R = (k, n, fmt = times) => slider(n, C[k], GORE_RANGES[k], set(k), { fmt }), same = (p) => Object.entries({ ...goreDefaults(), ...p }).every(([k, v]) => C[k] === v);
+  return h('div', {}, T('on', 'Blood and gore'), h('div', { class: 'cats' }, Object.entries(GORE_PRESETS).map(([n, p]) => h('button', { 'aria-pressed': String(same(p)), onclick: () => { Object.assign(C, goreDefaults(), p); g.saveSettings(); again(); } }, n))),
+    C.on && h('div', { class: 'cols' }, h('div', {}, h('h3', {}, 'Blood'), R('blood', 'Amount'), R('spray', 'Spray distance'), R('size', 'Splat size'), R('last', 'Stains last', (v) => Math.round(v) + ' s'), seg('Look', C.style, [['real', 'Real'], ['paint', 'Paint']], (v) => { set('style')(v); again(); }), C.style === 'real' && h('div', { class: 'ctl two', style: 'margin-top:.5rem' }, h('label', { htmlFor: 'gorecol' }, 'Color'), h('input', { type: 'color', id: 'gorecol', value: C.color, style: 'width:5rem', oninput: (e) => set('color')(e.target.value) }))),
+      h('div', {}, h('h3', {}, 'Bodies'), T('limbs', 'Arms, legs and heads come off'), C.limbs && slider('How easily', C.ease, GORE_RANGES.ease, set('ease'), { fmt: pct }), T('wounds', 'Wounds and stained clothes'), T('chunks', 'Chunks from explosions'), h('h3', {}, 'Mess'), T('pools', 'Pools under bodies'), T('walls', 'Splatter on walls and cars'), T('lens', 'Blood on the camera when you’re hurt'), h('p', { style: 'margin-top:.8rem' }, btn('Clean up the city', () => S.gore.clean(), 'line')))));
+}
 let pics = null;
 // Photographs each item once with the game's own renderer.
 export function pictures(r) {
@@ -33,7 +41,7 @@ export class Dock {
   constructor(game, ui) { this.g = game; this.ui = ui; this.tab = 'items'; }
   mount() { this.el = h('aside', { class: 'panel left', 'aria-label': 'Dev menu' }); this.render(); return this.el; }
   unmount() { this.el?.remove(); this.el = null; }
-  render() { if (!this.el) return; const y = this.bodyEl?.scrollTop || 0, same = this.shown === this.tab, close = h('button', { class: 'mini', onclick: () => this.g.setMode('play') }, 'Close'); this.shown = this.tab; const tabs = [['items', 'Items'], ['player', 'Player'], ['law', 'Police and gangs'], ['people', 'People'], ['cars', 'Cars'], ['crash', 'Crashes'], ['body', 'Substances'], ['visuals', 'Visuals']]; this.bodyEl = h('div', { class: 'body' }, this[this.tab]()); this.el.replaceChildren(h('header', {}, h('div', { class: 'top' }, h('h2', {}, 'Dev menu'), close)), h('div', { class: 'cats', role: 'tablist', style: 'margin:0;padding:0 1.3rem .6rem' }, tabs.map(([id, n]) => h('button', { role: 'tab', 'aria-pressed': String(this.tab === id), 'aria-selected': String(this.tab === id), onclick: () => { this.tab = id; this.render(); } }, n))), this.bodyEl); if (same) this.bodyEl.scrollTop = y; }
+  render() { if (!this.el) return; const y = this.bodyEl?.scrollTop || 0, same = this.shown === this.tab, close = h('button', { class: 'mini', onclick: () => this.g.setMode('play') }, 'Close'); this.shown = this.tab; const tabs = [['items', 'Items'], ['player', 'Player'], ['law', 'Police and gangs'], ['people', 'People'], ['cars', 'Cars'], ['crash', 'Crashes'], ['gore', 'Blood and gore'], ['body', 'Substances'], ['visuals', 'Visuals']]; this.bodyEl = h('div', { class: 'body' }, this[this.tab]()); this.el.replaceChildren(h('header', {}, h('div', { class: 'top' }, h('h2', {}, 'Dev menu'), close)), h('div', { class: 'cats', role: 'tablist', style: 'margin:0;padding:0 1.3rem .6rem' }, tabs.map(([id, n]) => h('button', { role: 'tab', 'aria-pressed': String(this.tab === id), 'aria-selected': String(this.tab === id), onclick: () => { this.tab = id; this.render(); } }, n))), this.bodyEl); if (same) this.bodyEl.scrollTop = y; }
   dev(k, name, note, after) { const S = this.g.sb; return toggle(name, S.dev[k], (v) => { S.dev[k] = v; S.apply(); after?.(v); }, note); }
   num(k, name, range, fmt = times, step = 0.05) { const S = this.g.sb; return slider(name, S.dev[k], range, (v) => { S.dev[k] = v; S.apply(); }, { fmt, step }); }
   save() { this.g.saveSettings(); }
@@ -61,6 +69,7 @@ export class Dock {
     const S = this.g.sb, C = S.cfg.crash, set = (k) => (v) => { C[k] = v; S.apply(); this.save(); }, T = (k, n, note) => toggle(n, C[k], set(k), note), R = (k, n, note, fmt = times) => [slider(n, C[k], CRASH_RANGES[k], set(k), { fmt }), h('p', { class: 'mute small', style: 'margin:-.3rem 0 .4rem' }, note)];
     return h('div', {}, T('on', 'Cars bend and break', 'Off makes every car solid'), h('h3', {}, 'Feel'), h('div', { class: 'cats' }, Object.entries(CRASH_PRESETS).map(([n, p]) => h('button', { onclick: () => { Object.assign(C, crashDefaults(), p); S.apply(); this.save(); this.render(); this.ui.toast(n); } }, n))), h('h3', {}, 'Metal'), R('soft', 'Softness', 'How far panels bend for the same hit'), R('resist', 'Strength', 'How hard the crumple zone fights back'), R('elastic', 'Springiness', 'At 100% it wobbles back into shape like jelly', pct), R('spread', 'Dent size', 'How far a dent spreads through the body'), R('fragile', 'Fragility', 'How easily parts, glass and wheels give up'), h('h3', {}, 'What can break'), T('glass', 'Glass cracks and shatters'), T('parts', 'Doors, hood and bumpers tear off'), T('wheels', 'Wheels break off'), T('engine', 'Engine loses power'), T('fire', 'Wrecks catch fire and explode'));
   }
+  gore() { return goreControls(this.g, () => this.render()); }
   body() {
     const g = this.g, S = g.sb, C = S.cfg.subs; return h('div', {}, h('p', { class: 'mute small' }, 'Real effects last hours. Here they’re squeezed into minutes. The Normal vision key ends everything at once.'), h('div', { class: 'row', style: 'margin:.6rem 0' }, btn('Clear my head', () => { S.body.clear(); this.ui.toast('Clear-headed'); }, 'line')), Object.entries(SUBSTANCES).map(([id, s]) => h('div', { class: 'sub' }, h('div', { class: 'row' }, h('b', { style: 'flex:1' }, ITEMS[id].name), h('button', { class: 'mini', onclick: () => { S.body.take(id, 1); const t = S.body.taken.at(-1); t.t = s.on; this.ui.toast(`${ITEMS[id].name}: full effect now`); } }, 'Feel it now')), h('p', { class: 'mute small' }, s.about), slider('Strength', C[id].strength, [0, 2], (v) => { C[id].strength = v; this.save(); }, { fmt: pct }), slider('Length', C[id].length, [0.1, 4], (v) => { C[id].length = v; this.save(); }, { fmt: times }))));
   }

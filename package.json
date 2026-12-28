@@ -1,7 +1,7 @@
 {
   "name": "phyce",
   "productName": "PHYCE",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "A free-roam city simulator with a fully customizable hallucination engine",
   "author": "Marshall Adams",
   "license": "UNLICENSED",
@@ -12,7 +12,7 @@
     "dev": "vite",
     "build": "vite build",
     "start": "vite build && electron .",
-    "test": "node --test test/unit.test.js test/sandbox.test.js && vite build && node test/smoke.mjs",
+    "test": "node --test test/unit.test.js test/sandbox.test.js && vite build && node test/smoke.mjs && node test/story.mjs",
     "test:unit": "node --test test/unit.test.js test/sandbox.test.js",
     "dist": "vite build && electron-builder --win zip nsis --x64 --publish never",
     "dist:zip": "vite build && electron-builder --win zip --x64 --publish never"

@@ -21,7 +21,7 @@ export class Police {
     this.g = game; this.sb = sb; this.heat = 0; this.stars = 0; this.lost = 0; this.seen = false; this.known = V(); this.cars = []; this.calls = []; this.killed = 0; this.next = 0; this.hold = 0; this.heli = null; this.t = 0; this.blocks = [];
     this.beacon = new THREE.PointLight('#ff2030', 0, 34, 1.5); game.scene.add(this.beacon); this.spot = new THREE.SpotLight('#eef4ff', 0, 130, 0.13, 0.5, 0.9); game.scene.add(this.spot, this.spot.target);
   }
-  get on() { return this.sb.cfg.police; }
+  get on() { return this.sb.cfg.police && !this.g.story?.quiet; }
   get searching() { return this.stars > 0 && this.lost > 1.2; }
 
   // ── Trouble
@@ -125,7 +125,7 @@ export class Police {
     let c0 = null, b = 80; for (const c of g.fleet.cars) if (c.siren && !c.dmg?.dead) { const d = c.pos.distanceTo(g.camera.position); if (d < b) { b = d; c0 = c; } } const ph = (this.t * 2.4) % 1; if (c0) { this.beacon.position.set(c0.pos.x, c0.pos.y + c0.spec.H + 0.5, c0.pos.z); this.beacon.color.set(ph < 0.5 ? '#ff1a28' : '#2348ff'); this.beacon.intensity = (Math.sin(ph * 25) > -0.3 ? 1 : 0.2) * (5 + 26 * night); } else this.beacon.intensity = 0; this.near = c0 ? b : 1e9;
   }
   /** Caught: they keep your ammunition and let you go outside the station. */
-  bust() { const g = this.g, sb = this.sb; this.hold = 0; sb.out = true; g.emit('stamp', 'Busted'); g.fade(() => { const v = sb.guns.inv; for (const k in v.ammo) v.ammo[k] = 0; for (const k in v.mag) v.mag[k] = 0; this.wipe(); sb.gangs.calm(); g.phys.stream(141, 60); g.walker.teleport(138, groundAt(138, 62), 62); sb.hp = 100; sb.out = false; g.emit('toast', 'They kept your ammunition and let you go.'); g.emit('stars', 0); }, 1300); }
+  bust() { const g = this.g, sb = this.sb; this.hold = 0; sb.out = true; g.emit('stamp', 'Busted'); g.fade(() => { const v = sb.guns.inv; for (const k in v.ammo) v.ammo[k] = 0; for (const k in v.mag) v.mag[k] = 0; this.wipe(); sb.gangs.calm(); g.phys.stream(141, 60); g.walker.teleport(138, groundAt(138, 62), 62); sb.hp = 100; sb.out = false; g.emit('toast', 'They kept your ammunition and let you go.'); g.emit('stars', 0); if (g.story.on) g.story.again(); }, 1300); }
 }
 const lerpSpeed = (e) => 46 - 34 * Math.min(1, e / 0.9);
 void UP;
