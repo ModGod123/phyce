@@ -13,12 +13,17 @@ jobs:
       - run: npm ci
       - run: npm run test:unit
       - run: npm run dist
-      - name: Launch the packaged game
-        run: node test/electron.mjs
-        env: { PHYCE_BIN: 'release/win-unpacked/PHYCE.exe', DBG: '1' }
-        timeout-minutes: 12
       - uses: actions/upload-artifact@v4
         with: { name: PHYCE-windows, path: 'release/PHYCE-*', if-no-files-found: error }
+      - name: Launch the packaged game
+        run: node test/electron.mjs
+        env: { PHYCE_BIN: 'release/win-unpacked/PHYCE.exe' }
+        timeout-minutes: 15
+      - name: Launch it on Direct3D
+        if: success() || failure()
+        run: node test/electron.mjs
+        env: { PHYCE_BIN: 'release/win-unpacked/PHYCE.exe', PHYCE_ANGLE: 'd3d11-warp' }
+        timeout-minutes: 15
       - name: Attach to release
         if: startsWith(github.ref, 'refs/tags/v')
         run: gh release create "${{ github.ref_name }}" (Get-ChildItem release/PHYCE-*.zip, release/PHYCE-*.exe) --generate-notes
