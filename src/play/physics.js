@@ -53,7 +53,7 @@ export class CarBodies {
   }
   drop(c) { const e = this.live.get(c); if (e) { this.byHandle.delete(e.body.handle); this.p.world.removeRigidBody(e.body); this.live.delete(c); } }
   update(focus) {
-    for (const c of this.fleet.cars) { const near = Math.hypot(c.pos.x - focus.x, c.pos.z - focus.z) < 48 && c.mode !== 'driven', e = this.live.get(c); if (near && !e) this.make(c); else if (!near && e) { this.drop(c); if (c.mode === 'loose') c.mode = 'parked'; } }
+    for (const c of this.fleet.cars) { const near = Math.hypot(c.pos.x - focus.x, c.pos.z - focus.z) < 48 && c.mode !== 'driven' && !c.drive, e = this.live.get(c); if (near && !e) this.make(c); else if (!near && e) { this.drop(c); if (c.mode === 'loose') c.mode = 'parked'; } }
     for (const [c, e] of this.live) if (e.kin) { e.body.setNextKinematicTranslation(c.pos); e.body.setNextKinematicRotation(c.quat); }
   }
   /** Knocks a traffic car out of its lane and hands it to physics. */

@@ -8,9 +8,22 @@ const nW = byStage('world').length, vecs = (n) => Array.from({ length: n }, () =
 export const U = {
   uTime: { value: 0 }, uWet: { value: 0 }, uRain: { value: 0 }, uNight: { value: 0 }, uLamp: { value: new THREE.Color(0, 0, 0) }, uWind: { value: 0.4 },
   wA: { value: vecs(nW) }, wB: { value: vecs(nW) }, uFocus: { value: new THREE.Vector3() }, uFront: { value: 700 }, uWarpOn: { value: 0 }, uSafe: { value: 2.5 },
-  uLat: { value: null }, uAlb: { value: null }, uDet: { value: null }, uPark: { value: new THREE.Vector4(-36, -36, 36, 136) }, uSignal: { value: 0 },
+  uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uSSS: { value: 1 }, uLat: { value: null }, uAlb: { value: null }, uDet: { value: null }, uPark: { value: new THREE.Vector4(-36, -36, 36, 136) }, uSignal: { value: 0 },
 };
 const WARP = worldWarpGLSL();
+// Soft shadows: sharp where things touch, blurring with the distance to whatever casts them. shadowRadius carries metres-to-texture scale.
+{ const C = THREE.ShaderChunk, a = C.shadowmap_pars_fragment.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )'), b = C.shadowmap_pars_fragment.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )'); if (a < 0 || b < 0) throw new Error('three.js changed its shadow shader'); C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.slice(0, a) + /* glsl */`#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
+  float jt = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), tx = 1. / shadowMapSize.x, zs = 0., zn = 0., seek = shadowRadius * .055;
+  for (int i = 0; i < 8; i++) { float r = sqrt((float(i) + .5) / 8.) * seek, t = float(i) * 2.399963 + jt; float d = unpackRGBAToDepth(texture2D(shadowMap, shadowCoord.xy + vec2(cos(t), sin(t)) * r)); if (d < shadowCoord.z) { zs += d; zn += 1.; } }
+  if (zn > .5) { float w = clamp((shadowCoord.z - zs / zn) * shadowRadius * 1.6, tx * 1.1, seek * 1.5), s = 0.; for (int i = 0; i < 16; i++) { float r = sqrt((float(i) + .5) / 16.) * w, t = float(i) * 2.399963 + jt; s += texture2DCompare(shadowMap, shadowCoord.xy + vec2(cos(t), sin(t)) * r, shadowCoord.z - r * .6); } shadow = s / 16.; }
+` + C.shadowmap_pars_fragment.slice(b); }
+// Sunlight that gets through thin or soft things: skin glows red at the shadow's edge, leaves light up from behind.
+const THROUGH = (kind, mask) => /* glsl */`
+if (uSSS > .5 && ${mask}) { vec3 Ls = normalize((viewMatrix * vec4(uSunDir, 0.)).xyz); float nl = dot(geometryNormal, Ls), sd = 1.;
+#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+  sd = getShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize, 1., directionalLightShadows[0].shadowBias * 6., directionalLightShadows[0].shadowRadius, vDirectionalShadowCoord[0]);
+#endif
+  float vl = max(dot(geometryViewDir, -Ls), 0.); ${kind === 'leaf' ? 'reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.15, 1.3, .3) * uSunCol * (max(-nl, 0.) * .5 + pow(vl, 5.) * 1.4) * mix(.25, 1., sd) * .42;' : 'float wr = max(smoothstep(-.5, .2, nl) - max(nl, 0.), 0.), rim = pow(1. - abs(dot(geometryNormal, geometryViewDir)), 2.); reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1., .26, .13) * uSunCol * (wr * .22 * mix(.35, 1., sd) + pow(vl, 3.) * rim * .5 * mix(.2, 1., sd));'} }`;
 
 const PROJECT = (lit) => /* glsl */`
 vec4 wp4 = vec4(transformed, 1.);
@@ -46,7 +59,7 @@ if (uLamp.r > .001) {
 }`;
 
 /** Adds world bending, wetness and streetlights to a three.js material. `frag` runs right after the base colour is known. */
-export function patch(mat, { vertHead = '', begin = '', fragHead = '', frag = '', rough = '', normal = '', glow = '', loose = 0, uniforms = {}, lit = true, reflect = 'roughnessFactor', key = '' } = {}) {
+export function patch(mat, { vertHead = '', begin = '', fragHead = '', frag = '', rough = '', normal = '', glow = '', sss = null, loose = 0, uniforms = {}, lit = true, reflect = 'roughnessFactor', key = '' } = {}) {
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U, { uLoose: { value: loose } }, uniforms);
     s.vertexShader = s.vertexShader
@@ -56,7 +69,7 @@ export function patch(mat, { vertHead = '', begin = '', fragHead = '', frag = ''
       .replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(tripShadow(wp4.xyz), 1.);');
     if (!lit) return;
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\n${COMMON}varying vec3 vWorld0, vN0, vWorld1; uniform float uTime, uWet, uRain, uNight; uniform vec3 uLamp; uniform vec4 uPark; precision highp sampler2DArray; uniform sampler2DArray uAlb, uDet;\n${fragHead}`)
+      .replace('#include <common>', `#include <common>\n${COMMON}varying vec3 vWorld0, vN0, vWorld1; uniform float uTime, uWet, uRain, uNight; uniform vec3 uLamp, uSunDir, uSunCol; uniform float uSSS; uniform vec4 uPark; precision highp sampler2DArray; uniform sampler2DArray uAlb, uDet;\n${fragHead}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\nfloat wetK = uWet; vec2 nTex = vec2(0.); float roughT = -1., metalT = -1., aoT = 1.; vec3 glowT = vec3(0.);\n${frag}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nif (roughT >= 0.) roughnessFactor = roughT;\n${rough}`)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (metalT >= 0.) metalnessFactor = metalT;')
@@ -65,7 +78,7 @@ export function patch(mat, { vertHead = '', begin = '', fragHead = '', frag = ''
           vec3 off = gT * nTex.x + gB * nTex.y; normal = normalize(normal + (viewMatrix * vec4(off, 0.)).xyz); }
         ${normal}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += glowT;\n${glow}`)
-      .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>\n${LAMPS}`)
+      .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>\n${LAMPS}${sss ? THROUGH(...sss) : ''}`)
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= aoT; reflectedLight.indirectSpecular *= aoT;')
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n${mat.transparent ? '' : `gl_FragColor.a = clamp(1. - ${reflect} * 1.6, 0., 1.);`}`);
   };
@@ -108,7 +121,7 @@ const PROP_FRAG = /* glsl */`
   if (vMat.w > 0.) {
     float g = vMat.w * 3.;
     #ifdef HAS_TINT
-    if (vMat.w > 3.5) g = vState.z * 7.; else if (vMat.w > 2.5) g = .25 + vState.x * 1.1 + vState.y * 7.; else if (vMat.w > 1.5) g = .1 + vState.x * 14.;
+    if (vMat.w > 4.5) { float ph = fract(uTime * 2.4), a = step(.5, ph), bl = step(-.3, sin(ph * 25.)); g = vState.w > 1.5 ? .4 + 22. * bl * (vMat.w > 5.5 ? a : 1. - a) : .12; } else if (vMat.w > 3.5) g = vState.z * 7.; else if (vMat.w > 2.5) g = .25 + vState.x * 1.1 + vState.y * 7.; else if (vMat.w > 1.5) g = .1 + vState.x * 14.;
     #else
     if (vMat.w > 1.5) g = uLamp.r * 9.;
     #endif

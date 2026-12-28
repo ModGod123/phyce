@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CARS, CAR_IDS, PAINT } from './carspecs.js';
+import { CARS, CAR_IDS, CIVIL, PAINT } from './carspecs.js';
 import { carGeometry, wheelGeometry } from './carmesh.js';
 import { roadLines, hasRoad, signal, HALF } from '../world/city.js';
 import { rng } from '../core/geo.js';
@@ -19,12 +19,12 @@ export class Fleet {
     };
     for (const id of CAR_IDS) { const hi = carGeometry(CARS[id], 0); this.bodyGeo[id] = hi.body; const lo = carGeometry(CARS[id], 1); this.pools[id] = { hi: inst(hi.body, carMat, 60, true), hiG: inst(hi.glass, glassMat, 60, false), lo: inst(lo.body, carMat, 220, true) }; }
     this.wheels = [0, 1, 2].map((k) => inst(wheelGeometry(k), carMat, 340, true));
-    for (const p of parked) this.add(R.pick(CAR_IDS), p.x, p.y, p.z, p.ry + (R() - 0.5) * 0.04, 'parked');
+    for (const p of parked) this.add(R.pick(CIVIL), p.x, p.y, p.z, p.ry + (R() - 0.5) * 0.04, 'parked');
     for (let k = 0; k < traffic; k++) { const c = this.add(R.pick(['sedan', 'sedan', 'hatch', 'suv', 'pickup', 'van', 'coupe', 'muscle']), 0, 0, 0, 0, 'traffic'); this.spawnTraffic(c, null); }
   }
   add(type, x, y, z, ry, mode) {
     const c = { id: nextId++, yaw: ry, type, spec: CARS[type], mode, pos: new THREE.Vector3(x, y, z), quat: new THREE.Quaternion().setFromAxisAngle(UP, ry), tint: new THREE.Color(this.R.pick(PAINT)), light: 0, brake: 0, rev: 0, seed: this.R(), wheel: [0, 0, 0, 0], wy: null, steer: 0, speed: 0, body: null };
-    this.cars.push(c); return c;
+    if (c.spec.police) c.tint.set(type === 'swat' ? '#1a1d22' : '#e9ebe8'); this.cars.push(c); return c;
   }
   remove(c) { c.crew = null; const i = this.cars.indexOf(c); if (i >= 0) this.cars.splice(i, 1); this.damage?.repair(c); }
 
@@ -35,7 +35,7 @@ export class Fleet {
       const axis = R() < 0.5 ? 'x' : 'z', line = R.pick(roadLines), a = R.pick(roadLines.slice(0, 9)), dir = R() < 0.5 ? 1 : -1; if (!hasRoad(axis, line, a)) continue; if (Math.abs(line) === HALF && dir === (axis === 'z' ? Math.sign(line) : -Math.sign(line)) * -1 && R() < 0) continue;
       const s = R.range(16, 70), x = axis === 'x' ? a + s : line, z = axis === 'z' ? a + s : line; if (focus) { const d = Math.hypot(x - focus.x, z - focus.z); if (d < 130 || d > 280) continue; }
       if (this.cars.some((o) => o !== c && o.mode === 'traffic' && Math.hypot(o.pos.x - x, o.pos.z - z) < 13)) continue;
-      const lane = R() < 0.6 ? 5.25 : 1.75; this.setLeg(c, axis, line, dir > 0 ? a : a + 100, dir, lane, dir > 0 ? s : 100 - s); c.speed = 9; c.cruise = R.range(10, 14.5); c.stuck = 0; c.crew = this.people ? this.people.crew(c) : null; c.drift = 0; c.dying = 0; c.wreck = false; this.place(c); return true;
+      const lane = R() < 0.6 ? 5.25 : 1.75; this.setLeg(c, axis, line, dir > 0 ? a : a + 100, dir, lane, dir > 0 ? s : 100 - s); c.speed = 9; c.cruise = R.range(10, 14.5); c.stuck = 0; c.crew = this.people ? (c.spec.police && this.officers ? this.officers(c) : this.people.crew(c)) : null; c.siren = false; c.drift = 0; c.dying = 0; c.wreck = false; this.place(c); return true;
     } return false;
   }
   // A leg runs from one junction to the next. Right-hand traffic.
@@ -56,8 +56,8 @@ export class Fleet {
   }
   updateTraffic(dt, focus, hazards) {
     this.t += dt; if ((this.refill = (this.refill || 0) - dt) < 0) { this.refill = 1; // replace cars that were knocked out of traffic, and clear old wrecks once they're far behind
-      for (const c of [...this.cars]) if (c.stray && c.mode === 'parked' && Math.hypot(c.pos.x - focus.x, c.pos.z - focus.z) > 260) this.remove(c); if (this.cars.filter((c) => c.mode === 'traffic').length < this.want) { const c = this.add(this.R.pick(CAR_IDS), 0, 0, 0, 0, 'traffic'); if (!this.spawnTraffic(c, focus)) this.remove(c); } }
-    const traffic = this.cars.filter((c) => c.mode === 'traffic'), movers = traffic.concat(this.cars.filter((c) => c.mode === 'driven' || c.mode === 'loose' || c.wreck));
+      for (const c of [...this.cars]) if (c.stray && c.mode === 'parked' && !c.block && Math.hypot(c.pos.x - focus.x, c.pos.z - focus.z) > 260) this.remove(c); if (this.cars.filter((c) => c.mode === 'traffic').length < this.want) { const c = this.add(this.patrols && !this.cars.some((o) => o.spec.police && o.mode === 'traffic') ? 'police' : this.R.pick(CIVIL), 0, 0, 0, 0, 'traffic'); if (!this.spawnTraffic(c, focus)) this.remove(c); } }
+    const traffic = this.cars.filter((c) => c.mode === 'traffic'), movers = traffic.concat(this.cars.filter((c) => c.mode === 'driven' || c.mode === 'cop' || c.mode === 'loose' || c.wreck || c.block));
     for (const c of traffic) {
       const l = c.leg; if (Math.hypot(c.pos.x - focus.x, c.pos.z - focus.z) > 300) { if (this.spawnTraffic(c, focus)) continue; }
       if (!c.crew) c.crew = this.people?.crew(c) || []; const dead = c.crew[0]?.hp <= 0; if (dead) { c.dying = (c.dying || 0) + dt; c.drift += (c.seed > 0.5 ? 0.55 : -0.55) * dt * Math.min(1, c.speed / 4); c.speed = Math.max(0, c.speed - dt * (2.4 + c.seed * 1.6)); c.brake = 0; c.honk = c.dying < 7 && Math.floor(c.dying / 0.45) !== Math.floor((c.dying - dt) / 0.45); if (c.speed <= 0 && l.kind !== 'gone') { c.mode = 'parked'; c.stray = c.wreck = true; this.stopped?.(c); continue; } }
@@ -86,10 +86,10 @@ export class Fleet {
   // ── Drawing
   draw(cam, showAll, dist = 520, hideGlass = null) {
     M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); const fr = (this.fr ||= new THREE.Frustum()).setFromProjectionMatrix(M), sp = (this.sp ||= new THREE.Sphere()), cp = cam.position; for (const p of Object.values(this.pools)) p.hi.n = p.lo.n = p.hiG.n = 0; for (const w of this.wheels) w.n = 0;
-    const put = (mesh, c) => { const i = mesh.n++, m0 = c.dmg, D0 = c.door?.[0] || 0, D1 = c.door?.[1] || 0; mesh.setMatrixAt(i, M2.compose(c.pos, c.quat, ONE)); if (mesh.tint) { mesh.tint.setXYZ(i, c.tint.r, c.tint.g, c.tint.b); mesh.st.setXYZW(i, c.light * (m0 ? 1 - Math.min(1, m0.lat.total * 9) : 1), c.brake, c.rev, c.seed); } if (m0) { mesh.dm.setXYZW(i, m0.slot, m0.mask, m0.hinge[0], m0.hinge[1]); mesh.dr.setXYZW(i, m0.hinge[2] + D0, m0.hinge[3] + D1, m0.burn, 0); } else { mesh.dm.setX(i, -1); mesh.dr.setXYZW(i, D0, D1, 0, 0); } if (mesh.gb) m0 ? mesh.gb.setXYZW(i, ...m0.glass) : mesh.gb.setXYZW(i, 0, 0, 0, 0); };
+    const put = (mesh, c) => { const i = mesh.n++, m0 = c.dmg; mesh.setMatrixAt(i, M2.compose(c.pos, c.quat, ONE)); if (mesh.tint) { mesh.tint.setXYZ(i, c.tint.r, c.tint.g, c.tint.b); mesh.st.setXYZW(i, c.light * (m0 ? 1 - Math.min(1, m0.lat.total * 9) : 1), c.brake, c.rev, c.seed + (c.siren && !m0?.dead ? 2 : 0)); } if (m0) { mesh.dm.setXYZW(i, m0.slot, m0.mask, m0.hinge[0], m0.hinge[1]); mesh.dr.setXYZW(i, m0.hinge[2], m0.hinge[3], m0.burn, 0); } else { mesh.dm.setX(i, -1); mesh.dr.setXYZW(i, 0, 0, 0, 0); } if (mesh.gb) m0 ? mesh.gb.setXYZW(i, ...m0.glass) : mesh.gb.setXYZW(i, 0, 0, 0, 0); };
     for (const c of this.cars) {
       const d = cp.distanceTo(c.pos); if (d > dist) continue; if (!showAll && d > 40) { sp.set(c.pos, 14); if (!fr.intersectsSphere(sp)) continue; } const p = this.pools[c.type];
-      if (d < NEAR && p.hi.n < 60) { put(p.hi, c); if (c !== hideGlass) put(p.hiG, c);
+      if (d < NEAR * (this.detail || 1) && p.hi.n < 60) { put(p.hi, c); if (c !== hideGlass) put(p.hiG, c);
         const s = c.spec, x = s.W / 2 - 0.13, m0 = c.dmg, wm = this.wheels[s.rim]; for (let k = 0; k < 4 && wm.n < 340; k++) { if (m0?.gone[k]) continue; const wx = k % 2 ? x : -x, wz = (k < 2 ? -1 : 1) * s.wb / 2, y = c.wy ? c.wy[k] : s.r - (m0?.flat[k] ? 0.05 : 0); V.set(wx, y, wz); let toe = 0; if (m0) { const d = m0.lat.disp(wx, s.r, wz, this._dd ||= [0, 0, 0]); V.x += d[0]; V.z += d[2]; toe = (d[2] * Math.sign(wx) * 0.5 - d[0] * 0.35) * (k < 2 ? 1 : 0.4); } V.applyQuaternion(c.quat).add(c.pos); Q.setFromAxisAngle(UP, (k < 2 ? c.steer : 0) + toe).premultiply(c.quat); const roll = (this._r ||= new THREE.Quaternion()).setFromAxisAngle(V2.set(1, 0, 0), -c.wheel[k]); Q.multiply(roll); const i = wm.n++; wm.setMatrixAt(i, M2.compose(V, Q, V2.set(0.38, s.r * (m0?.flat[k] ? 0.93 : 1), s.r))); wm.dr.setZ(i, m0?.burn || 0); }
       } else if (p.lo.n < 220) put(p.lo, c);
     }

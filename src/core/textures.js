@@ -41,7 +41,7 @@ export function buildTextures(renderer, size = 1024) {
   // three.js doesn't build mipmaps for array targets, so ask for them directly; without them distant brick shimmers.
   const gl = renderer.getContext(); for (const rt of [albedo, detail]) { renderer.state.activeTexture(gl.TEXTURE0); renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, renderer.properties.get(rt.texture).__webglTexture); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); renderer.state.unbindTexture(); }
   renderer.setRenderTarget(null); mA.dispose(); mD.dispose(); quad.geometry.dispose();
-  return { albedo: albedo.texture, detail: detail.texture };
+  return { albedo: albedo.texture, detail: detail.texture, dispose: () => { albedo.dispose(); detail.dispose(); } };
 }
 
 // Invented shop names and adverts, drawn once into an atlas (8 columns × 8 rows, 4:1 cells).

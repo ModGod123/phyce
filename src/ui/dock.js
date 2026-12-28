@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { h, slider, toggle, select, btn } from './dom.js';
-import { ITEMS, ORDER, SUBSTANCES, itemGeometry } from '../play/items.js';
+import { ITEMS, ORDER, SUBSTANCES, itemGeometry, single } from '../play/items.js';
 import { CRASH_PRESETS, CRASH_RANGES, crashDefaults } from '../play/damage.js';
 import { CARS, CAR_IDS, PAINT } from '../play/carspecs.js';
 import { EFFECTS } from '../trip/effects.js';
@@ -30,7 +30,7 @@ export class Dock {
     const g = this.g, G = g.sb.guns, P = pictures(g.renderer), group = (name, f) => [h('h3', {}, name), h('div', { class: 'items' }, ORDER.filter((id) => f(ITEMS[id])).map((id) => h('button', { class: 'item', onclick: (e) => { G.give(id, 5); g.audio.click(1); const n = e.currentTarget.querySelector('span'); n.textContent = this.owned(id); }, 'aria-label': 'Give ' + ITEMS[id].name }, h('img', { src: P[id], alt: '' }), h('b', {}, ITEMS[id].name), h('span', { class: 'mute small' }, this.owned(id)))))];
     return h('div', {}, h('div', { class: 'row' }, btn('Give me everything', () => { g.sb.giveAll(); this.render(); }), btn('Open inventory', () => g.setMode('bag'), 'line')), group('Weapons', (d) => d.cls === 'gun' || d.cls === 'throw'), group('Smokes and substances', (d) => d.cls !== 'gun' && d.cls !== 'throw'), h('h3', {}, 'Weapon rules'), this.dev('ammo', 'Endless ammo'), this.dev('noReload', 'Never reload'), this.dev('explosive', 'Explosive bullets', 'Every shot goes off like a small grenade'));
   }
-  owned(id) { const v = this.g.sb.guns.inv, d = ITEMS[id]; return !v.have[id] ? 'Click to add' : d.cls === 'gun' ? `${v.ammo[id] || 0} spare rounds` : d.cls === 'bong' ? 'You have one' : `You have ${v.have[id]}`; }
+  owned(id) { const v = this.g.sb.guns.inv, d = ITEMS[id]; return !v.have[id] ? 'Click to add' : d.cls === 'gun' ? `${v.ammo[id] || 0} spare rounds` : single(d) ? 'You have one' : `You have ${v.have[id]}`; }
   player() {
     const g = this.g, S = g.sb; return h('div', {}, h('h3', {}, 'Powers'), this.dev('god', 'Can’t be hurt'), this.dev('fly', 'Fly through walls', 'Jump goes up, walk slowly goes down'), this.dev('superPunch', 'Super punch', 'Sends people and cars flying'), h('h3', {}, 'Movement'), this.num('speed', 'Speed', [0.25, 8]), this.num('jump', 'Jump height', [0.5, 8]), h('h3', {}, 'World rules'), this.num('gravity', 'Gravity', [-0.2, 3]), this.num('time', 'Game speed', [0.05, 3]), h('h3', {}, 'Go to'), h('div', { class: 'row' }, PLACES.map(([n, x, z]) => btn(n, () => { g.leaveCar(true); g.phys.stream(x, z); g.walker.teleport(x, 0.3, z); }, 'line')), btn('Top of the tower', () => { g.leaveCar(true); g.phys.stream(100, 6); g.walker.teleport(100, 188.2, 8); }, 'line')), h('p', { style: 'margin-top:1.2rem' }, btn('Turn off all cheats', () => { S.reset(); this.render(); }, 'line')));
   }

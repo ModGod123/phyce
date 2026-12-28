@@ -265,6 +265,48 @@ def wizard():
         if p.posed and p.kind == 3: f = p.tri; p.pos = p.pos.copy()
     return P, [p for p in parts if not (p.kind == 0 and False)]
 
+# ── Police and gang members: ordinary bodies in recolored clothes, with caps, vests, helmets, beanies and bandanas made here.
+def kit(style):
+    S = 512; r = np.random.default_rng(9); n = cv2.GaussianBlur(r.normal(0, 60, (S, S)).astype(np.float32), (0, 0), .9); im = np.zeros((S, S, 4), np.float32); im[..., 3] = 255; flat = lambda x0, y0, x1, y1, c, k=.12, a=255: im.__setitem__((slice(y0, y1), slice(x0, x1)), np.dstack([np.clip(v + n[y0:y1, x0:x1] * k, 0, 255) for v in c] + [np.full((y1 - y0, x1 - x0), a, np.float32)]))
+    if style in ('beanie', 'bandana'):
+        flat(0, 0, S, 256, (150, 150, 150), .5, 160); y, x = np.mgrid[0:256, 0:S].astype(np.float32)
+        if style == 'beanie': im[:256, :, :3] += (np.sin(x * 1.0) * 24)[..., None]
+        else:
+            for k in range(70): cx, cy = r.integers(8, S - 8), r.integers(8, 248); cv2.ellipse(im, (int(cx), int(cy)), (7, 3), float(r.integers(0, 180)), 0, 360, (235, 235, 235, 160), 2, cv2.LINE_AA); cv2.circle(im, (int(cx), int(cy)), 2, (60, 60, 60, 160), -1)
+    else:
+        navy = (58, 34, 22) if style != 'swat' else (34, 32, 30); flat(0, 0, S, 120, navy); flat(0, 120, S, 256, (26, 24, 22), .05); cv2.rectangle(im, (0, 100), (S, 118), (30, 26, 24, 255), -1)
+        if style != 'swat': cv2.circle(im, (128, 66), 17, (90, 190, 232, 255), -1, cv2.LINE_AA); cv2.circle(im, (128, 66), 10, (50, 130, 180, 255), 2, cv2.LINE_AA)
+    flat(0, 256, S, S, (40, 36, 34), .16)
+    for y in range(290, 470, 17): cv2.line(im, (0, y), (S, y), (22, 20, 19, 255), 3)
+    im = np.ascontiguousarray(np.clip(im, 0, 255).astype(np.uint8))
+    for cx, w in ((128, 84), (384, 92)):
+        cv2.rectangle(im, (cx - w, 296), (cx + w, 352), (30, 27, 25, 255), -1); t = 'POLICE'; (tw, th), _ = cv2.getTextSize(t, cv2.FONT_HERSHEY_DUPLEX, 1.35, 3); cv2.putText(im, t, (cx - tw // 2, 338), cv2.FONT_HERSHEY_DUPLEX, 1.35, (236, 238, 238, 255), 3, cv2.LINE_AA)
+    for x in (52, 100, 148): cv2.rectangle(im, (x, 380), (x + 38, 436), (48, 44, 42, 255), -1); cv2.rectangle(im, (x, 380), (x + 38, 394), (30, 27, 26, 255), -1)
+    return np.clip(im, 0, 255).astype(np.uint8)
+def outfitted(c):
+    name, style, tint = c[0], c[1], c[2]; P, parts = person(name, *c[3:]); M, X = stand(P); Q = skin(P, W0, M); J = {m: X[h] for m, h in HEADS.items()}; img = kit(style); b = MAP[W0.argmax(1)]; an = np.linspace(0, 2 * math.pi, 33)
+    if tint is not None: g = parts[0].img; lum = g[..., :3].astype(np.float32) @ np.array([.2, .5, .3], np.float32); k = np.clip(lum / max(20., np.median(lum)), .35, 1.7)[..., None]; g = g.copy(); g[..., :3] = np.clip(np.array(tint, np.float32) * k, 0, 255); g[..., 3] = 255; parts[0].img = g
+    def add(rows, a, z, w, dens=1.): q = sheet(rows, a, z, w); parts.append(Part(q[0], q[2], q[3], q[3], q[1], img, 1, dens, None, True))
+    hd = Q[:BODY][b[:BODY] == MINE.index('head')]; ty = hd[:, 1].max(); low = {'cop': .8, 'swat': 1.35, 'beanie': .95, 'bandana': .82}[style]; by = ty - low; near = hd[abs(hd[:, 1] - by) < .22] if style != 'swat' else hd[abs(hd[:, 1] - ty + .8) < .25]; hw, hl = np.ptp(near[:, 0]) / 2 + .1, np.ptp(near[:, 2]) / 2 + .1; hz = (near[:, 2].max() + near[:, 2].min()) / 2; one = lambda p: bones(head=1.); D = lambda rx, y, rz, dz=0., t=0.: [[math.sin(a) * rx, y - t * math.cos(a), hz + dz - math.cos(a) * rz] for a in an]; h = ty - by
+    for p in parts:  # hide hair and scalp under whatever is worn
+        if not p.posed and p.kind in (0, 3): q = skin(p.pos, p.w, M)[p.tri]; m = MAP[p.w[p.tri[:, 0]].argmax(1)] == MINE.index('head'); up = (q[:, :, 1] > by + .16).all(1) & m; p.hide = up if style != 'swat' else up & ((q[:, :, 2] < hz + hl * .45).all(1) | (q[:, :, 1] > by + .62).any(1))
+    dome = lambda out, lift, tilt=0.: [D((hw + out) * math.cos(t * 1.5), by + (h + lift) * math.sin(t * 1.5), (hl + out) * math.cos(t * 1.5), 0, tilt * (1 - t)) for t in np.linspace(0, 1.045, 9)]
+    if style == 'cop':
+        add([D(hw + .02, by - .04, hl + .02, 0, .05), D(hw + .05, by + .34, hl + .05, 0, .02), D(hw + .42, by + .62, hl + .4, .04, -.12), D(hw + .4, by + .78, hl + .38, .04, -.14), D(hw * .6, by + .98, hl * .6, .0, -.1), D(.02, by + 1.02, .02)], (.998, .0), (.002, .46) , one)
+        q = [[[math.sin(a) * (hw + .03 + e * .12), by - .02 - e * .3 * math.cos(a) ** 2 - .05, hz + math.cos(a) * (hl + .02 + e * .85)] for a in np.linspace(-1.15, 1.15, 17)] for e in (0, .5, 1, 1.02, .5, 0)]; q = [[[p[0], p[1] - (.05 if k > 2 else 0), p[2]] for p in ring] for k, ring in enumerate(q)]; add(q[::-1], (.05, .3), (.95, .45), one)
+    elif style == 'swat': add([D(hw + .1, by + .1, hl + .1, -.05, -.28)] + dome(.26, .3, -.25), (.998, .22), (.002, .02), one); add([D(hw + .3, by + .55, hl + .3, 0, -.2), D(hw + .33, by + .62, hl + .33, 0, -.2), D(hw + .27, by + .72, hl + .27, 0, -.2)], (.998, .3), (.002, .44), one)
+    elif style == 'beanie': add([D(hw + .03, by, hl + .03, 0, .1), D(hw + .13, by + .04, hl + .13, 0, .1), D(hw + .13, by + .34, hl + .13, 0, .08), D(hw + .07, by + .36, hl + .07, 0, .08)] + dome(.07, .22, .05)[3:], (.998, .49), (.002, .0), one)
+    else:
+        add([D(hw + .02, by, hl + .02, 0, .12)] + dome(.05, .1, .1)[1:], (.998, .49), (.002, .0), one); add([[[g * (.12 + .3 * t) + .1 * math.cos(a), by + .05 - .75 * t, hz - hl - .08 - .22 * t + .05 * math.sin(a)] for a in np.linspace(0, 2 * math.pi, 7)] for g in (1,) for t in np.linspace(0, 1, 5)], (.0, .02), (.3, .4), one, .6); add([[[-(.1 + .22 * t) + .09 * math.cos(a), by + .05 - .6 * t, hz - hl - .08 - .16 * t + .05 * math.sin(a)] for a in np.linspace(0, 2 * math.pi, 7)] for t in np.linspace(0, 1, 5)], (.4, .02), (.7, .4), one, .6)
+    if style in ('cop', 'swat'):  # body armor
+        cloth_ = skin(parts[0].pos, parts[0].w, M); cb = MAP[parts[0].w.argmax(1)]; armb = [MINE.index(n + s_) for n in ('arm', 'fore', 'hand', 'fingA', 'fingB', 'clav') for s_ in 'LR']; t_ = cloth_[~np.isin(cb, armb)]; hip, top = J['spine'][1] - .6, J['chest'][1] + 2.1; rows = []; a2 = an + math.pi / 2; DD = np.stack([np.sin(a2), np.zeros(33), -np.cos(a2)], 1)
+        for y in np.linspace(hip, top, 9): near = next(q for q in (t_[abs(t_[:, 1] - y) < e] for e in (.4, .8, 1.4, 3, 9)) if len(q) > 24); c0 = np.array([0, y, (near[:, 2].min() + near[:, 2].max()) / 2]); rad = ((near - c0) @ DD.T).max(0); rad = np.minimum(np.convolve(np.r_[rad[-3:-1], rad, rad[1:3]], np.ones(5) / 5, 'valid'), 1.75) + .16; rad = rad * (1 - .3 * np.clip((y - top + 1.1) / 1.1, 0, 1) * np.abs(np.sin(a2)) ** 2); rows.append(c0 + DD * rad[:, None])
+        inner = [rows[0] * [.9, 1, .9] + [0, .1, 0]]; rows = inner + rows + [rows[-1] * [.82, 1, 1] + [0, .12, 0]]; ss = lambda a, b_, x: (lambda t: t * t * (3 - 2 * t))(min(1., max(0., (x - a) / (b_ - a)))); add(rows, (.998, .985), (.002, .515), lambda p: (lambda t: bones(chest=t, spine=1 - t))(ss(J['spine'][1], J['chest'][1] + .8, p[1])))
+        for g in (1, -1): f_, k_ = rows[-2][8], rows[-2][24]; q = [[[g * (.92 + dx), y, z] for dx in (-.22, .22, .22, -.22, -.22)] for y, z in [(top - .1, t_[:, 2].min() - .0), (J['chest'][1] + 2.75, J['neck'][2] - .75), (J['chest'][1] + 2.95, J['neck'][2]), (J['chest'][1] + 2.7, J['neck'][2] + .7), (top - .1, rows[-3][8][2])]]; 
+    return P, parts
+SQUAD = [('c1', 'cop', (58, 34, 23), 'male', 'caucasian', 'young', 'male_worksuit01', 'shoes06', 'short04', 'eyebrow001', 'blue'), ('c2', 'cop', (58, 34, 23), 'female', 'african', 'young', 'female_sportsuit01', 'shoes06', 'bob01', 'eyebrow011', 'brown'), ('s1', 'swat', (38, 35, 33), 'male', 'african', 'middleage', 'male_worksuit01', 'shoes03', 'short03', 'eyebrow007', 'brown', 'max'),
+ ('g1', 'bandana', None, 'male', 'african', 'young', 'male_casualsuit06', 'shoes02', None, 'eyebrow006', 'darkbrown', 'max'), ('g2', 'beanie', None, 'male', 'caucasian', 'young', 'male_casualsuit04', 'shoes04', 'short02', 'eyebrow005', 'grey'), ('g3', 'bandana', None, 'female', 'asian', 'young', 'female_casualsuit01', 'shoes01', 'ponytail01', 'eyebrow012', 'brown')]
+
 # ── First-person arm: right hand and forearm with every finger joint, the palm facing left and the fingers pointing forward.
 def arms(name='p1'):
     c = next(q for q in CAST if q[0] == name); P, parts = person(*c); M, X = stand(P); W = X['wrist.R']; names = ['fore', 'hand'] + [f'f{f}{k}' for f in range(1, 6) for k in range(1, 4)]; own = np.full(len(PAR), -1)
@@ -298,5 +340,7 @@ if __name__ == '__main__':
     only = sys.argv[3:]
     for c in CAST:
         if not only or c[0] in only: finish(c[0], *person(*c), LODS)
+    for c in SQUAD:
+        if not only or c[0] in only: finish(c[0], *outfitted(c), LODS)
     if not only or 'w1' in only: finish('w1', *wizard(), [8200, 3000, 900])
     if not only or 'arm' in only: arms()

@@ -1,11 +1,11 @@
 import { h, btn } from './dom.js';
-import { ITEMS, SUBSTANCES, HOT, CELLS } from '../play/items.js';
+import { ITEMS, SUBSTANCES, HOT, CELLS, single } from '../play/items.js';
 import { pictures } from './dock.js';
 
-const KIND = { gun: 'Weapon', throw: 'Thrown weapon', smoke: 'To smoke', bong: 'To smoke', eat: 'To take' };
-const USE = { gun: 'Left click fires, right click aims, R reloads.', throw: 'Click to pull the pin and throw.', smoke: 'Click to light it, click again for the next drag.', bong: 'Click for a hit. It never runs out.', eat: 'Click to swallow it.' };
+const KIND = { gun: 'Weapon', throw: 'Thrown weapon', smoke: 'To smoke', bong: 'To smoke', eat: 'To take', melee: 'Close combat', roll: 'Supplies' };
+const USE = { gun: 'Left click fires, right click aims, R reloads.', throw: 'Click to pull the pin and throw.', smoke: 'Click to light it, click again for the next drag.', bong: 'Click for a hit. It never runs out.', eat: 'Click to swallow it.', melee: 'Click to swing.', roll: 'Click to roll a joint.' };
 /** What a cell shows in its corner: rounds for guns, how many for everything else. */
-export const tally = (g, id) => { const v = g.sb.guns.inv, d = ITEMS[id]; return d.cls === 'gun' ? String(v.mag[id] || 0) : d.cls === 'bong' ? '' : String(v.have[id] || ''); };
+export const tally = (g, id) => { const v = g.sb.guns.inv, d = ITEMS[id]; return d.cls === 'gun' ? String(v.mag[id] || 0) : single(d) ? '' : String(v.have[id] || ''); };
 
 /** The nine slots along the bottom of the screen. */
 export class Hotbar {
