@@ -37,7 +37,7 @@ Every key can be changed under Controls.
 
 ## Story
 
-Twenty-four chapters, from the main menu. You have five dollars, a man in the park has one tab of LSD, and your couch is across the street behind the red door. After the second chapter his bag is open: everything in it costs $5, and the gangs have full pockets.
+Twenty-nine chapters, from the main menu. You have five dollars, a man in the park has one tab of LSD, and your couch is across the street behind the red door. After the second chapter his bag is open: everything in it costs $5, and the gangs have full pockets.
 
 - The gold marker shows where to go. In a conversation, press a number to answer and `Esc` to skip a line.
 - The story saves itself at every step. Dying puts you back at the start of the step you were on.
@@ -65,7 +65,7 @@ The code is in `src/deal`: `goods.js` has the prices and people, `acts.js` the s
 
 ## Trippy Walks
 
-A forest with no end. Follow the path or leave it; there is nothing to finish. The woods change every couple of hundred metres, thirteen kinds in all, and the hallucination never holds still. Press F to let your legs do the walking, `[` and `]` for weaker or stronger, `` ` `` for the hallucination editor, N for normal vision. Your pockets have a few things in them.
+A forest with no end. Follow the path or leave it; there is nothing to finish. The woods change every couple of hundred metres, nineteen kinds in all, and the hallucination never holds still. Press F to let your legs do the walking, `[` and `]` for weaker or stronger, `` ` `` for the hallucination editor, N for normal vision. Your pockets have a few things in them.
 
 The forest is in `src/story/forest.js`: add a wood to `WOODLANDS`, or an effect to `VOICES`.
 
