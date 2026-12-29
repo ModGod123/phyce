@@ -160,7 +160,7 @@ export class Body {
 // ── Models. Origin at the grip, pointing along -z.
 const bright = { color: '#8d9396', metal: 1, rough: 0.25 };
 export function itemGeometry(id) {
-  if (isGun(id)) return mergeGeometries(Object.values(gunParts(id)).map(({ geo, at }) => geo.translate(...at)));
+  if (isGun(id)) return mergeGeometries(Object.entries(gunParts(id)).filter(([k]) => id !== 'revolver' || k !== 'mag').map(([, p]) => p).map(({ geo, at }) => geo.translate(...at)));
   if (CLUBS[id]) return CLUBS[id]();
   if (ITEMS[id]?.cls === 'meal') return served(id); const made = goods(id); if (made) return made;
   const G = new Geo(), box = (m, x, y, z, w, h, d) => G.set(m).box(x, y - h / 2, z, w, h, d, { faces: 'nsewtb' }), tube = (m, a, b, r, r2 = r, n = 14) => G.set(m).tube(a, b, r, r2, n);

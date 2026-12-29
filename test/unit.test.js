@@ -68,7 +68,7 @@ test('the bike turns without spinning, straightens up, and wheelies on request',
 test('every scope can be seen through', async () => {
   const { gunParts, attachment } = await import('../src/play/gunmesh.js'), { ITEMS } = await import('../src/play/items.js'), side = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   const clear = (geos, y, name) => { for (const [x, dy] of [[0.004, 0.005], [-0.004, 0.005], [0.006, -0.002], [-0.006, -0.002]]) { const ray = new THREE.Raycaster(new THREE.Vector3(x, y + dy, 0.5), new THREE.Vector3(0, 0, -1), 0, 1.2); for (const g of geos) assert.equal(ray.intersectObject(new THREE.Mesh(g, side)).length, 0, `${name} blocks the view`); } };
-  for (const id of ['crossbow', 'railgun', 'bullpup', 'rifle']) { const p = gunParts(id); clear([(p.body.geo || p.body)], ITEMS[id].sight[1], id); }
+  for (const id of ['crossbow', 'railgun', 'bullpup', 'rifle', 'launcher']) { const p = gunParts(id); clear([(p.body.geo || p.body)], ITEMS[id].sight[1], id); }
   clear([attachment('holo')], 0.0275, 'holo'); clear([attachment('x3')], 0.03, 'x3'); clear([attachment('box')], 0.0204, 'closed red dot');
 });
 test('a switch makes the pistol fully automatic, and only the pistol takes its parts', () => {
