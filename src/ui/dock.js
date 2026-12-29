@@ -4,7 +4,7 @@ import { ITEMS, ORDER, SUBSTANCES, itemGeometry, single } from '../play/items.js
 import { CRASH_PRESETS, CRASH_RANGES, crashDefaults } from '../play/damage.js';
 import { CARS, CAR_IDS, SHOWROOM, PAINT, TUNE, SETUPS, tuneDefaults, paintOf } from '../play/carspecs.js';
 import { RIMS } from '../play/carmesh.js';
-import { PARTS as FITTINGS, FITS, modDefaults } from '../play/mods.js';
+import { PARTS as FITTINGS, FITS, kindsFor, modDefaults } from '../play/mods.js';
 import { GUN_RANGES, gunFeel } from '../core/settings.js';
 import { LANDMARKS } from './map.js';
 import { EFFECTS } from '../trip/effects.js';
@@ -41,7 +41,7 @@ function snap(r, sc, cam, W, H) {
 }
 
 /** Buttons for every part a gun takes. */
-export function fittings(g, id, m, again) { return FITS[id].map((k) => h('div', { class: 'fit' }, h('span', {}, FITTINGS[k].name), h('div', { class: 'cats' }, Object.entries(FITTINGS[k].kinds).map(([v, n]) => h('button', { 'aria-pressed': String((m[k] || 'none') === v), onclick: () => { g.sb.guns.fit(id, k, v); again(); } }, n))))); }
+export function fittings(g, id, m, again) { return FITS[id].map((k) => h('div', { class: 'fit' }, h('span', {}, FITTINGS[k].name), h('div', { class: 'cats' }, kindsFor(id, k).map(([v, n]) => h('button', { 'aria-pressed': String((m[k] || 'none') === v), onclick: () => { g.sb.guns.fit(id, k, v); again(); } }, n))))); }
 /** The switch between the two halves of the Tab menu. */
 export const pocketTabs = (ui, on) => h('div', { class: 'seg two', role: 'tablist', 'aria-label': 'Inventory or dev menu' }, [['bag', 'Inventory'], ['dev', 'Dev menu']].map(([k, n]) => h('button', { role: 'tab', 'aria-selected': String(k === on), onclick: () => ui.pocket(k) }, n)));
 /** The dev menu, beside the inventory on Tab. Docks to the left while the city keeps running. */

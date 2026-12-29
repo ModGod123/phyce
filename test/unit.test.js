@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { EFFECTS, CATEGORIES, defaults, RANGES } from '../src/trip/effects.js';
 import { PALETTES, paletteBytes } from '../src/trip/palettes.js';
 import { BUILTIN } from '../src/trip/presets.js';
-import { findRoute } from '../src/world/route.js'; import { carHurt } from '../src/play/tumble.js'; import { cleanMods, fitted, modDefaults } from '../src/play/mods.js'; import { Sheet, N } from '../src/play/fluid.js';
+import { findRoute } from '../src/world/route.js'; import { carHurt } from '../src/play/tumble.js'; import { cleanMods, fitted, kindsFor, modDefaults, modesOf } from '../src/play/mods.js'; import { Sheet, N } from '../src/play/fluid.js';
 import { cleanEffects, TripEngine } from '../src/trip/engine.js';
 import { U } from '../src/core/materials.js';
 import { settingsDefaults, merge } from '../src/core/settings.js';
@@ -69,5 +69,9 @@ test('every scope can be seen through', async () => {
   const { gunParts, attachment } = await import('../src/play/gunmesh.js'), { ITEMS } = await import('../src/play/items.js'), side = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   const clear = (geos, y, name) => { for (const [x, dy] of [[0.004, 0.005], [-0.004, 0.005], [0.006, -0.002], [-0.006, -0.002]]) { const ray = new THREE.Raycaster(new THREE.Vector3(x, y + dy, 0.5), new THREE.Vector3(0, 0, -1), 0, 1.2); for (const g of geos) assert.equal(ray.intersectObject(new THREE.Mesh(g, side)).length, 0, `${name} blocks the view`); } };
   for (const id of ['crossbow', 'railgun', 'bullpup', 'rifle']) { const p = gunParts(id); clear([(p.body.geo || p.body)], ITEMS[id].sight[1], id); }
-  clear([attachment('holo')], 0.0275, 'holo'); clear([attachment('x3')], 0.03, 'x3');
+  clear([attachment('holo')], 0.0275, 'holo'); clear([attachment('x3')], 0.03, 'x3'); clear([attachment('box')], 0.0204, 'closed red dot');
+});
+test('a switch makes the pistol fully automatic, and only the pistol takes its parts', () => {
+  const all = { ...modDefaults(), optic: 'box', muzzle: 'comp', side: 'lamp', mag: 'drum', trigger: 'gold', auto: 'switch' }, a = fitted('pistol', null), b = fitted('pistol', all);
+  assert.deepEqual(cleanMods({ pistol: all, smg: { mag: 'drum', auto: 'switch' } }), { pistol: all }); assert.ok(!modesOf('pistol', modDefaults()) && modesOf('pistol', all)[0] === 'auto'); assert.ok(!a.auto && b.auto && b.rpm > 2 * a.rpm && b.mag === 50 && b.kick[0] < a.kick[0]); assert.ok(!kindsFor('smg', 'mag').some(([k]) => k === 'drum'));
 });
