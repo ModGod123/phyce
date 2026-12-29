@@ -78,3 +78,7 @@ test('a switch makes the pistol fully automatic, and only the pistol takes its p
 test('no car has broken surfaces: a missing normal shows as white glare', async () => {
   const { carGeometry } = await import('../src/play/carmesh.js'); for (const id in CARS) for (const [k, g] of Object.entries(carGeometry(CARS[id], 0))) for (const a of ['position', 'normal']) assert.ok(!g?.attributes || g.attributes[a].array.every(Number.isFinite), `${id} ${k} ${a}`);
 });
+test('every part of both stories starts with a real chapter, in order', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../src/ui/tale.js', import.meta.url), 'utf8'), PARTS = new Function('return ' + /export const PARTS = (.*);/.exec(src)[1])(), { CHAPTERS } = await import('../src/story/chapters.js'), { ACTS } = await import('../src/deal/acts.js');
+  for (const [k, book] of [['story', CHAPTERS], ['dealer', ACTS]]) { const at = PARTS[k].map(([, t]) => book.findIndex((c) => c.title === t)); assert.equal(at[0], 0); assert.ok(at.every((v, i) => !i || v > at[i - 1]), `${k}: ${at}`); }
+});

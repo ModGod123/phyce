@@ -6,7 +6,7 @@ A first-person and third-person city you can walk and drive, with a hallucinatio
 
 ## Play
 
-Unzip `PHYCE-2.0.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-2.0.0.exe` to install it. Windows 10 or 11, 64-bit, with a dedicated graphics card recommended. The game isn't code-signed, so Windows SmartScreen may ask you to confirm: choose **More info**, then **Run anyway**.
+Unzip `PHYCE-2.1.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-2.1.0.exe` to install it. Windows 10 or 11, 64-bit, with a dedicated graphics card recommended. The game isn't code-signed, so Windows SmartScreen may ask you to confirm: choose **More info**, then **Run anyway**.
 
 | Key | Does |
 | --- | --- |
@@ -29,7 +29,7 @@ Unzip `PHYCE-2.0.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-2.0.0.e
 | G, E, Q | Manual gearbox on or off, shift up, shift down. On foot, E and Q lean |
 | L, H, R | Headlights, horn (siren in a police car), flip the car upright |
 | Left click | Punch, shoot, throw, smoke or take what you're holding |
-| Right click, R, Y | Aim, reload (or flip your car if your hands are empty), fire mode |
+| Right click, R, Y | Aim, reload (or flip your car if your hands are empty), fire mode (or, with a joint in your hand, which of your own flowers to light next) |
 | P, U, Esc | Music, hide the interface, pause |
 | Alt + F4 | Quit |
 
@@ -51,7 +51,7 @@ Twenty-nine chapters, from the main menu. You have five dollars, a man in the pa
 
 ## Dealer
 
-A separate game mode with its own story, save and shop: **Dealer** on the main menu. Your grandmother has left you a flower shop with something else growing in the back. Sixteen acts and two endings. Everything it sells is invented.
+A separate game mode with its own story, save and shop: **Dealer** on the main menu. Your grandmother has left you a flower shop with something else growing in the back. Twenty acts and two endings. Everything it sells is invented.
 
 1. **Grow.** Plant nightjar on the bench in the back room and water it when it droops. It takes a couple of minutes; sleeping on the cot moves things along. How well you look after a pot decides its quality.
 2. **Make.** Trim the cut leaf at the long table: strip, clip, weigh, fold and seal, all with the mouse. Later there is a candy press for Hush.
@@ -59,7 +59,7 @@ A separate game mode with its own story, save and shop: **Dealer** on the main m
 4. **Sell.** Buyers appear on the map as colored dots. Walk up, press F and name a price. Better goods and better friends pay more; greed sends them away. Pale dots are people who don’t know you yet: give them a taste.
 5. **Fight.** Four gangs hold the corners. Take one and somebody you hire sells there for a cut, even while you’re elsewhere. Now and then a gang wants its corner back.
 
-Press **K** for the ledger: who wants what, your stock, orders from Nadia and your corners. Selling a lot in daylight, or in front of the police, gets you noticed. Being arrested or knocked out costs some cash and some of the bags you were carrying, never what is in the back room.
+Press **K** for the laptop: who wants what, your stock, orders from Nadia and your corners. Selling a lot in daylight, or in front of the police, gets you noticed. Being arrested or knocked out costs some cash and some of the bags you were carrying, never what is in the back room.
 
 The code is in `src/deal`: `goods.js` has the prices and people, `acts.js` the story. `node test/deal.mjs` plays it to both endings.
 
@@ -72,6 +72,12 @@ The forest is in `src/story/forest.js`: add a wood to `WOODLANDS`, or an effect 
 ## Home
 
 The red door with the two plant pots, on the east side of the park, is yours in the sandbox too. Press F on the couch to sit. Smoke stays in the room and builds up; enough of it gets you high by itself. The higher you are, the more company you have.
+
+What you roll keeps the flower you rolled it from, and each one is its own high. **Purple Static** is heavy and violet, and hits hurt you a third less. **Lemon Fog** makes you run faster and jump higher. **Old Couch** slows everything down and heals you. The same goes for the bong. Press Y with a joint in your hand to choose which flower to light next.
+
+## Gun parts
+
+Click a gun in the inventory to fit parts to it. The pistol also takes a closed red dot, a compensator, a weapon light, a 50-round drum, a gold trigger, and a switch that makes it fully automatic; Y goes back to single shots.
 
 ### Rolling
 
