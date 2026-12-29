@@ -13,6 +13,8 @@ export const PALETTES = [
   { id: 'abyss', name: 'Abyss', stops: ['#000814', '#001d6e', '#0096c7', '#00f5d4', '#3a0ca3'] },
   { id: 'oilslick', name: 'Oil slick', stops: ['#0b0c2a', '#5b2a86', '#00a19d', '#d9a441', '#c2185b'] },
   { id: 'xray', name: 'X-ray', stops: ['#000000', '#5f7a8a', '#ffffff', '#9fd3e6', '#1b2b34'] },
+  { id: 'violet', name: 'Violet hour', stops: ['#1a0830', '#5a1fa8', '#a04cff', '#e6b0ff', '#3a1470'] },
+  { id: 'lemon', name: 'Lemon light', stops: ['#4a5a00', '#c8d800', '#fff23a', '#fffbc0', '#a8e000'] },
 ];
 export const paletteIndex = (id) => Math.max(0, PALETTES.findIndex((p) => p.id === id));
 

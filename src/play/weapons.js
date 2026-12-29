@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BITES, OPEN, carton, flap, hinge, morsel, sticks } from './takeout.js';
 import { Craft } from './goods.js';
-import { ITEMS, ORDER, HOT, stow, single, itemGeometry } from './items.js';
+import { ITEMS, ORDER, HOT, stow, single, itemGeometry, STRAINS } from './items.js';
 import { gunParts, gunMaterial, casingGeometry, isGun, attachment } from './gunmesh.js';
 import { fitted, modDefaults, RAIL, modesOf, RECOIL, THROUGH, UNDER as RAIL2 } from './mods.js';
 import { Arm } from './hands.js';
@@ -39,7 +39,9 @@ void main() { ${star ? 'float r = length(vU) * 2., a = atan(vU.y, vU.x), p = pow
   get id() { return this._show || (!this.away && this.inv.cells[this.inv.sel]) || 'fists'; } get def() { const id = this.id; return fitted(id, this.inv?.mods?.[id]); }
   // ── Parts and fire modes
   mode(id = this.id) { const L = modesOf(id, this.inv.mods?.[id]); return L ? this.inv.mode?.[id] || L[0] : ITEMS[id].auto ? 'auto' : 'semi'; }
-  nextMode() { const L = modesOf(this.id, this.inv.mods?.[this.id]); if (!L) return; const n = L[(L.indexOf(this.mode()) + 1) % L.length]; (this.inv.mode ||= {})[this.id] = n; this.left = 0; this.g.audio.gunClick('ready'); this.g.emit('toast', { auto: 'Full auto', burst: 'Three-round burst', semi: 'Single shot' }[n], 1100, { item: this.id }); }
+  nextMode() {
+    if (this.def.cls === 'smoke') { const own = [...new Set((this.inv.rolled || []).filter((r) => r.id === this.id).map((r) => r.strain))]; if (this.stick || !own.length) return; this.pick = own[(own.indexOf(this.nextRolled()?.strain) + 1) % own.length]; this.g.audio.click(0); this.g.emit('toast', `${STRAINS[this.pick].name}. ${STRAINS[this.pick].about}.`, 2600, { item: this.id }); return; }
+    const L = modesOf(this.id, this.inv.mods?.[this.id]); if (!L) return; const n = L[(L.indexOf(this.mode()) + 1) % L.length]; (this.inv.mode ||= {})[this.id] = n; this.left = 0; this.g.audio.gunClick('ready'); this.g.emit('toast', { auto: 'Full auto', burst: 'Three-round burst', semi: 'Single shot' }[n], 1100, { item: this.id }); }
   fit(id, part, kind) { const m = ((this.inv.mods ||= {})[id] ||= modDefaults()); m[part] = kind; this.dress(id); const v = this.inv, cap = fitted(id, m).mag; if (v.mag[id] > cap) { v.ammo[id] += v.mag[id] - cap; v.mag[id] = cap; } this.g.audio.gunClick('magIn'); this.g.emit('inv'); }
   /** Bolts the chosen parts onto the model. */
   dress(id) {
@@ -60,7 +62,9 @@ void main() { ${star ? 'float r = length(vU) * 2., a = atan(vU.y, vU.x), p = pow
     this.burnT = (this.burnT || 0) + 1; if (this.burnT % 3) return; for (const e of g.home.eyes) if (e.hp > 0) { const v = e.pos.clone().sub(o), l = v.length() - e.r; if (l < reach && v.normalize().dot(dir) > 0.93) { e.hp -= 13; e.shock = 1; g.emit('hitmark', 0); g.home.onEye?.(e); } } for (const p of g.people.everyone) { if (p.gone || p.wizard) continue; const at = p.rag ? p.rag.bodies[10].translation() : p.pos, x = at.x - o.x, y = at.y + (p.rag ? 0 : 1) - o.y, z = at.z - o.z, l = Math.hypot(x, y, z); if (l > reach || (x * dir.x + y * dir.y + z * dir.z) / (l || 1) < 0.955) continue; p.blaze = Math.max(p.blaze || 0, 3.5); this.sb.lit(p); } const h = this.sb.trace(o, dir, reach, g.car?.drive?.body); if (h?.car) this.sb.damage.hurt(h.car, 0.03); if (h && !h.person && !h.car && h.n.y > 0.6 && Math.random() < 0.12) this.sb.ignite(h.at, 0.45);
   }
   /** Your own rolling, best first: how it was made decides how it smokes. */
-  lightOwn(d) { const v = this.inv, L = v.rolled?.filter((r) => r.id === this.id); if (!L?.length) return null; const r = L.sort((a, b) => b.q - a.q)[0]; v.rolled.splice(v.rolled.indexOf(r), 1); const canoe = r.seal < 0.7 ? 0.7 : 1, all = Math.max(2, Math.round(r.puffs * (0.6 + 0.5 * r.q) * canoe)), pull = (0.7 + 0.75 * r.q) * (r.tight > 1.25 ? 0.6 : 1); this.g.emit('toast', r.q > 0.75 ? 'It draws perfectly. You made this.' : r.tight > 1.25 ? 'You have to pull hard. It’s rolled too tight.' : canoe < 1 ? 'It’s burning down one side.' : 'Not bad for hand-made.'); return { left: all, all, burn: 0, pull, strain: r.strain, own: true }; }
+  /** Which of your own you would light next: the best one of the flower you picked. */
+  nextRolled() { const L = (this.inv.rolled || []).filter((r) => r.id === this.id).sort((a, b) => b.q - a.q); return L.find((r) => r.strain === this.pick) || L[0]; }
+  lightOwn(d) { const v = this.inv, r = this.nextRolled(); if (!r) return null; v.rolled.splice(v.rolled.indexOf(r), 1); const canoe = r.seal < 0.7 ? 0.7 : 1, all = Math.max(2, Math.round(r.puffs * (0.6 + 0.5 * r.q) * canoe)), pull = (0.7 + 0.75 * r.q) * (r.tight > 1.25 ? 0.6 : 1); this.g.emit('toast', `${STRAINS[r.strain].name}. ` + (r.q > 0.75 ? 'It draws perfectly. You made this.' : r.tight > 1.25 ? 'You have to pull hard. It’s rolled too tight.' : canoe < 1 ? 'It’s burning down one side.' : 'Not bad for hand-made.')); return { left: all, all, burn: 0, pull, strain: r.strain, own: true }; }
   spend(id) { const v = this.inv; if (--v.have[id] <= 0) this.forget(id); this.g.emit('inv'); }
   forget(id) { const v = this.inv, i = v.cells.indexOf(id), was = this.id; delete v.have[id]; delete v.open?.[id]; delete v.mag[id]; delete v.ammo[id]; if (i >= 0) v.cells[i] = null; if (was === id) this.fresh(); }
   /** Puts an item on the ground in front of you. */

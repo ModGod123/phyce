@@ -10,7 +10,7 @@ import { gradeTrim, gradePress } from '../src/deal/table.js';
 import { ACTS } from '../src/deal/acts.js';
 import { grade, total } from '../src/play/roll.js';
 import { grade as gradeBong, total as totalBong, harsh } from '../src/play/bong.js';
-import { Body, cleanInv, invDefaults, stow, subDefaults, SUBSTANCES, ITEMS, ORDER, HOT, itemGeometry } from '../src/play/items.js';
+import { Body, cleanInv, invDefaults, stow, subDefaults, SUBSTANCES, ITEMS, ORDER, HOT, itemGeometry, STRAINS } from '../src/play/items.js';
 import { gunParts } from '../src/play/gunmesh.js';
 import { pose, PLAIN, bend, pace } from '../src/world/anim.js';
 import { Reflex } from '../src/play/reflex.js';
@@ -62,7 +62,7 @@ test('every gore preset stays inside its sliders', () => {
 test('the shop sells every substance once, plus the antidote', () => {
   const all = SHELVES.flatMap(([, ids]) => ids); assert.equal(new Set(all).size, all.length); for (const id of all) assert.ok(ITEMS[id], id); for (const id of Object.keys(SUBSTANCES)) if (ORDER.includes(id) && id !== 'energy') assert.ok(all.includes(id), 'missing ' + id); assert.ok(all.includes('naloxone'));
 });
-test('chapters are complete', () => { assert.equal(CHAPTERS.length, 24); assert.equal(CHAPTERS.at(-1).title, 'Come Down'); for (const c of CHAPTERS) { assert.ok(c.title && c.about && c.steps.length); for (const s of c.steps) assert.equal(typeof s.run, 'function'); } });
+test('chapters are complete', () => { assert.equal(CHAPTERS.length, 29); assert.equal(CHAPTERS.at(-1).title, 'Come Down'); for (const c of CHAPTERS) { assert.ok(c.title && c.about && c.steps.length); for (const s of c.steps) assert.equal(typeof s.run, 'function'); } });
 test('old story saves keep their place, and only chapters really played stay open', () => {
   const at = (s) => CHAPTERS[s.ch]?.title, one = Story.upgrade({ v: 1, ch: 4, s: 1, top: 5, inv: {}, flags: {} }); assert.deepEqual([one.v, at(one), one.s], [4, 'House Calls', 1]); assert.ok(one.done['House Calls'] && !one.done.Blue);
   const two = Story.upgrade({ v: 2, ch: 6, s: 2, top: 9, inv: {}, flags: {} }); assert.deepEqual([at(two), two.s], ['The Choir', 2]); const end = Story.upgrade({ v: 3, ch: 24, s: 0, top: 23, inv: {}, flags: { done: true } }); assert.equal(end.ch, CHAPTERS.length); assert.equal(Story.upgrade(end), end);
@@ -102,4 +102,10 @@ test('new dealer work pays: care adds leaf, moths cost it, rolls beat bags, and 
   assert.ok(3 * worth('nightroll', 0.7) > 1.5 * worth('nightjar', 0.7)); assert.equal(pittance('hush', 1, 4), 4); assert.equal(pittance('nightjar', 0.7, 0), 0); assert.ok(pittance('nightroll', 0.6, 99) < worth('nightroll', 0.6) * 0.6); assert.equal(brittle({ t: 2 }), 1); assert.ok(brittle({ t: 14 }) < 0.9);
   const d = cleanDeal({ line: [{ n: 5, q: 2, t: 'x' }, { n: 0 }], drift: { ferris: { cash: 1e9 } }, feed: 3 }); assert.deepEqual(d.line, [{ n: 5, q: 1, old: false, t: 0, quick: false }]); assert.equal(d.drift.ferris.cash, 60); assert.equal(d.feed, 3); assert.equal(Object.keys(d.drift).length, DRIFTERS.length);
   assert.ok(gradeCut({ rips: 0, cuts: [1, 1, 1], slips: 0, turns: 3 }).snip === 1 && gradeCut({ rips: 3, cuts: [0.2], slips: 5, turns: 9 }).clean < 0.4);
+});
+test('every flower is a different high', () => {
+  const at = (strain) => { const b = new Body(subDefaults()); b.take('joint', 1, 1, strain); for (let i = 0; i < 400; i++) b.update(0.1); return b; }, plain = at(null), seen = new Set(); assert.equal(plain.feel.name, 'Stoned');
+  for (const id in STRAINS) { const b = at(id), L = b.layer; assert.equal(b.feel.name, STRAINS[id].name); for (const e in STRAINS[id].fx) assert.ok(EFFECT[e], `${id}: ${e}`); const top = Object.keys(L).sort((p, q) => L[q].intensity - L[p].intensity).slice(0, 4).join(); assert.ok(!seen.has(top), top); seen.add(top); }
+  assert.ok(at('lemon').feel.run > 1.2 && at('lemon').feel.leap > 1.5 && at('couch').feel.heal > 1 && at('couch').feel.run < 0.9 && at('static').feel.tough < 0.75 && at('hush').feel.quiet < 0.5);
+  const two = new Body(subDefaults()); two.take('joint', 0.3, 1, 'lemon'); two.take('joint', 0.3, 1, 'couch'); assert.equal(two.taken.length, 2, 'smoking two flowers keeps both');
 });

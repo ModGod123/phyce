@@ -26,6 +26,8 @@ export const barrage = (s) => {
 };
 /** A solid thing the story puts in the world and takes away again. */
 export const prop = (s, G, x, y, z) => { const m = new THREE.Mesh(G.build ? G.build() : G, looseMaterial()); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; s.g.scene.add(m); s.props.push(m); return m; };
+/** A prop you can stand on or hide behind. It is w by h by d, with its top at y when h is thin, or its base there when it is tall. */
+export const slab = (s, G, x, y, z, w, h, d, yaw = 0) => { const m = prop(s, G, x, y, z), { R, world } = s.g.phys, up = h > 1 ? h / 2 : -h / 2; m.rotation.y = yaw; m.solid = world.createCollider(R.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(x, y + up, z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) })); return m; };
 /** A hoop of light, facing along z. */
 export const hoop = (r, color, t = 0.12, n = 40) => { const G = new Geo(); for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832, b = ((i + 1) / n) * 6.2832; G.set({ color, glow: 1.3 }).tube([Math.cos(a) * r, Math.sin(a) * r, 0], [Math.cos(b) * r, Math.sin(b) * r, 0], t, t, 7, false); } return G; };
 /** Something to shoot at that isn't an eyeball: the body it belongs to is drawn by something else. */
