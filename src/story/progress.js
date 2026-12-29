@@ -6,7 +6,8 @@ const OLD = {
 /** Saves from before 2.1 only knew the highest chapter reached: work out the titles, and find the same place in today's list. */
 export function progress(s, slot, book) {
   if (s.done && typeof s.done === 'object') return s; const was = OLD[slot], over = s.ch >= was.length || !!s.flags?.done, i = book.findIndex((C) => C.title === was[s.ch]);
-  return { ...s, ch: over ? book.length : Math.max(0, i), done: Object.fromEntries(was.slice(0, over ? was.length : Math.max(s.top || 0, s.ch)).map((t) => [t, true])) };
+  const flags = Object.fromEntries(Object.entries(s.flags || {}).filter(([k]) => !/^n\d/.test(k))); // running counts belong to chapter numbers that have moved
+  return { ...s, flags, ch: over ? book.length : Math.max(0, i), done: Object.fromEntries(was.slice(0, over ? was.length : Math.max(s.top || 0, s.ch)).map((t) => [t, true])) };
 }
 /** A chapter is open once it, or the one before it, is finished; or when the dev menu says so. */
 export const opened = (book, i, save, all) => !!(all || i === 0 || save?.done?.[book[i].title] || save?.done?.[book[i - 1].title] || (save && save.ch === i));

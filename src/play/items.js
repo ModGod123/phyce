@@ -72,6 +72,10 @@ export const ITEMS = {
   whiskey: { name: 'Whiskey', cls: 'eat', sub: 'booze', amount: 1, about: 'Warm all the way down' },
   energy: { name: 'Energy drink', cls: 'eat', about: 'You run a little faster and blink a little less' },
   soda: { name: 'Soda', cls: 'eat', heal: 15, about: 'Fizzy. Gives back a little health.' },
+  nightjar: { name: 'Nightjar', cls: 'eat', snort: true, sub: 'joint', amount: 0.55, strain: 'nightjar', about: 'A bag of black-green leaf. Open it and breathe in, or roll it up' },
+  nightroll: { name: 'Night roll', cls: 'smoke', sub: 'joint', strain: 'nightjar', gain: 1.15, puffs: 7, len: 0.1, r: 0.0075, about: 'Nightjar, rolled in its own leaf. Worth more than the bag it came from' },
+  porch: { name: 'Porchlight', cls: 'eat', sub: 'shrooms', amount: 0.9, strain: 'porch', about: 'A small orange cap that is still switched on' },
+  hush: { name: 'Hush', cls: 'eat', sub: 'joint', amount: 0.9, strain: 'hush', about: 'A boiled sweet. One, and the room turns down' },
   chips: { name: 'Chips', cls: 'eat', heal: 20, about: 'Mostly air. Gives back some health.' },
   sandwich: { name: 'Sandwich', cls: 'eat', heal: 45, about: 'From the back of the fridge. Gives back plenty of health.' },
   lomein: { name: 'Lo mein', cls: 'meal', heal: 70, about: 'Noodles in a folded box, with chopsticks. Five bites.' },
@@ -89,7 +93,7 @@ export const invDefaults = () => ({ sel: 0, cells: Array(CELLS).fill(null), have
 export function stow(inv, id) { if (inv.cells.includes(id)) return true; const i = inv.cells[inv.sel] === null ? inv.sel : inv.cells.indexOf(null); if (i < 0) return false; inv.cells[i] = id; return true; }
 export function cleanInv(raw) {
   const o = Object.assign(invDefaults(), { mods: cleanMods(raw?.mods), mode: cleanModes(raw?.mode) }), n = (v, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(0, Math.floor(v))) : 0); for (const id of ORDER) { const k = n(raw?.have?.[id], 999); if (!k) continue; o.have[id] = single(ITEMS[id]) ? 1 : k; if (ITEMS[id].cls === 'gun') { o.mag[id] = n(raw.mag?.[id], fitted(id, o.mods[id]).mag); o.ammo[id] = n(raw.ammo?.[id], 9999); } }
-  if (Array.isArray(raw?.cells)) raw.cells.slice(0, CELLS).forEach((id, i) => { if (o.have[id] && !o.cells.includes(id)) o.cells[i] = id; }); for (const id of ORDER) if (o.have[id]) stow(o, id); const old = o.cells.indexOf(raw?.held); o.sel = Number.isInteger(raw?.sel) ? Math.min(HOT - 1, Math.max(0, raw.sel)) : old >= 0 && old < HOT ? old : 0; for (const id of ORDER) if (ITEMS[id].cls === 'meal' && o.have[id]) { const k = n(raw?.open?.[id], BITES); if (k) o.open[id] = k; } if (Array.isArray(raw?.rolled)) o.rolled = raw.rolled.filter((r) => (r?.id === 'joint' || r?.id === 'blunt') && STRAINS[r.strain]).slice(0, 60).map((r) => ({ id: r.id, strain: r.strain, q: Math.min(1, Math.max(0, +r.q || 0)), puffs: Math.min(12, Math.max(1, Math.round(+r.puffs || 5))), tight: +r.tight || 0.9, seal: Number.isFinite(+r.seal) ? +r.seal : 1 })); return o;
+  if (Array.isArray(raw?.cells)) raw.cells.slice(0, CELLS).forEach((id, i) => { if (o.have[id] && !o.cells.includes(id)) o.cells[i] = id; }); for (const id of ORDER) if (o.have[id]) stow(o, id); const old = o.cells.indexOf(raw?.held); o.sel = Number.isInteger(raw?.sel) ? Math.min(HOT - 1, Math.max(0, raw.sel)) : old >= 0 && old < HOT ? old : 0; for (const id of ORDER) if (ITEMS[id].cls === 'meal' && o.have[id]) { const k = n(raw?.open?.[id], BITES); if (k) o.open[id] = k; } if (Array.isArray(raw?.rolled)) o.rolled = raw.rolled.filter((r) => (r?.id === 'joint' || r?.id === 'blunt') && FLOWERS[r.strain]).slice(0, 60).map((r) => ({ id: r.id, strain: r.strain, q: Math.min(1, Math.max(0, +r.q || 0)), puffs: Math.min(12, Math.max(1, Math.round(+r.puffs || 5))), tight: +r.tight || 0.9, seal: Number.isFinite(+r.seal) ? +r.seal : 1 })); return o;
 }
 
 // ── What each substance does. fx uses the hallucination engine; on / hold / off are seconds of game time, shortened from hours.
@@ -125,6 +129,13 @@ export const STRAINS = {
   lemon: { name: 'Lemon Fog', about: 'Bright, giggly and hard to keep up with', leaf: ['#a9b84a', '#8fa53c', '#c3c95c', '#7d9a38', '#b8c252'], hair: '#f0a63c', fx: { vibrance: { intensity: 0.8 }, rainbow: { intensity: 0.16, palette: 'molten', blend: 6 }, huecycle: { intensity: 0.14, speed: 0.5 } } },
   couch: { name: 'Old Couch', about: 'You will not be going anywhere', leaf: ['#4a6a2c', '#5f8238', '#3f5a28', '#6f8f42', '#54752f'], hair: '#c8602a', fx: { slowmo: { intensity: 0.5 }, breathetex: { intensity: 0.6, speed: 0.4 }, breathe: { intensity: 0.2, speed: 0.4 }, depthpulse: { intensity: 0.3, speed: 0.4 } } },
 };
+Object.assign(STRAINS, {
+  nightjar: { wild: true, name: 'Nightjar', about: 'It only opens in the dark', leaf: ['#17382e', '#1f4a3a', '#2a5f4a', '#143028', '#3a7a5c'], hair: '#d8ffe9', fx: { gradientmap: { intensity: 0.24, palette: 'aurora' }, halo: { intensity: 0.7, palette: 'aurora' }, slowmo: { intensity: 0.35 }, trails: { intensity: 0.35, palette: 'aurora' } } },
+  porch: { wild: true, name: 'Porchlight', leaf: ['#ff9226'], hair: '#ffe2a8', fx: { halo: { intensity: 1.2, palette: 'molten' }, biolum: { intensity: 0.5, palette: 'molten' }, vibrance: { intensity: 0.7 } } },
+  hush: { wild: true, name: 'Hush', leaf: ['#ff7fa8'], hair: '#ffffff', fx: { saturation: { intensity: 0.4, speed: 0.3 }, slowmo: { intensity: 0.6 }, gradientmap: { intensity: 0.25, palette: 'pastel' }, breathe: { intensity: 0.3, speed: 0.3 } } },
+});
+/** The ones in the jar at home. */
+export const FLOWERS = Object.fromEntries(Object.entries(STRAINS).filter(([, s]) => !s.wild));
 export const subDefaults = () => Object.fromEntries(Object.keys(SUBSTANCES).map((k) => [k, { strength: 1, length: 1 }]));
 
 /** Tracks what the player has taken and turns it into a layer over the hallucination engine. */

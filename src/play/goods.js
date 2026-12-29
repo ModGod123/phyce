@@ -1,4 +1,5 @@
 import { Geo, L } from '../core/geo.js';
+import { WARES } from '../deal/wares.js';
 const TAU = Math.PI * 2, mixv = (a, b, t) => a + (b - a) * t, rnd = (k) => { const s = Math.sin(k * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 /** Geo with a potter's wheel: turned shapes, puffed bags and pressed tablets. */
 export class Craft extends Geo {
@@ -62,4 +63,4 @@ const MAKE = {
   lighter: (G) => { const e = (t) => Math.sign(t) * Math.pow(Math.abs(t), 0.6); G.mid = [0, -0.014, 0]; G.set({ color: '#d8262c', rough: 0.16, metal: 0.1 }).grid((u, v) => { const a = u * TAU, k = v < 0.05 ? 0.9 + v * 2 : 1; return [e(Math.cos(a)) * 0.0118 * k, mixv(-0.046, 0.0175, v), e(Math.sin(a)) * 0.0068 * k]; }, 34, 12); G.bx({ color: '#a3181e', rough: 0.3 }, 0, -0.0459, 0, 0.021, 0.0004, 0.0118); G.mid = [0, 0.026, 0]; G.set(STEEL).grid((u, v) => { const a = u * TAU; return [e(Math.cos(a)) * 0.0114, mixv(0.0175, 0.0335, v), e(Math.sin(a)) * 0.0066]; }, 34, 2); for (const x of [-0.0072, -0.0036, 0.0004]) for (const z of [-0.0067, 0.0067]) G.tb({ color: '#17191b' }, [x, 0.0275, z], [x, 0.0275, z * 1.02], 0.0011, 0.0011, 8); G.tb({ color: '#3a3d40', metal: 0.95, rough: 0.45 }, [0.0058, 0.0325, -0.0046], [0.0058, 0.0325, 0.0046], 0.0046, 0.0046, 18); for (let k = 0; k < 18; k++) { const a = (k / 18) * TAU; G.bx({ color: '#6b7074', metal: 0.9, rough: 0.4 }, 0.0058 + Math.cos(a) * 0.0046, 0.0325 + Math.sin(a) * 0.0046, 0, 0.0005, 0.0005, 0.0088); } G.bx({ color: '#1a1c1e', rough: 0.4 }, 0.0098, 0.0268, 0, 0.0052, 0.0034, 0.0105).tb({ color: '#8f9497', metal: 1, rough: 0.3 }, [-0.0045, 0.0325, 0], [-0.0045, 0.036, 0], 0.0011, 0.0009, 8); },
 };
 /** The model for anything you smoke, swallow or sniff. Null when something else builds it. */
-export function goods(id) { if (!MAKE[id] || ['pipeOf', 'can', 'bottle'].includes(id)) return null; const G = new Craft(); MAKE[id](G); return G.build(); }
+export function goods(id) { if (WARES[id]) { const G = new Craft(); WARES[id](G); return G.build(); } if (!MAKE[id] || ['pipeOf', 'can', 'bottle'].includes(id)) return null; const G = new Craft(); MAKE[id](G); return G.build(); }

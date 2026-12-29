@@ -5,11 +5,11 @@ import { SHELVES, PRICE } from '../story/story.js';
 import { CHAPTERS as STORY } from '../story/chapters.js';
 import { ACTS } from '../deal/acts.js';
 import { SPOTS as DEN } from '../deal/den.js';
-import { purse, haggle, handover, ledger } from './ledger.js';
+import { purse, haggle, handover, pockets, laptop } from './ledger.js';
 import { pictures } from './dock.js';
 import { DOOR, ROOM, SPOT } from '../story/places.js';
 
-const TONE = { Odile: '#9fe0c4', 'Mr. Sunday': '#f2e2b8', 'Nadia Quill': '#d8a0ff', 'Inspector Dell': '#8fb8ff', Bus: '#ffd45a', Tamsin: '#ffae3a', Bea: '#ff9ac0', Cricket: '#ff8a7a', 'Two-Coat': '#b8c8d8', 'Miss Pilar': '#ff7fb0', Mirrow: '#c9a0ff', 'The Host': '#ff7fb0', Juno: '#6fe0d2', 'Madame Violet': '#b88aff', 'The Broker': '#ffb84a', 'The Landlord': '#ff9a7a', 'The Surveyor': '#7fd4ff', 'You, in the other coat': '#ffc629', You: '#f8f1fc' }, NTH = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four'], P = new THREE.Vector3();
+const TONE = { Odile: '#9fe0c4', 'Mr. Sunday': '#f2e2b8', 'Nadia Quill': '#d8a0ff', 'Inspector Dell': '#8fb8ff', Bus: '#ffd45a', Tamsin: '#ffae3a', Bea: '#ff9ac0', Cricket: '#ff8a7a', 'Two-Coat': '#b8c8d8', 'Miss Pilar': '#ff7fb0', Mirrow: '#c9a0ff', 'The Host': '#ff7fb0', Juno: '#6fe0d2', 'Madame Violet': '#b88aff', 'The Broker': '#ffb84a', 'The Landlord': '#ff9a7a', 'The Surveyor': '#7fd4ff', 'You, in the other coat': '#ffc629', You: '#f8f1fc' }, NTH = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five', 'twenty-six', 'twenty-seven', 'twenty-eight', 'twenty-nine', 'thirty', 'thirty-one', 'thirty-two'], P = new THREE.Vector3();
 
 /** Everything Story Mode puts on screen: the goal, the marker, what people say, the shop and the chapter titles. */
 export class Tale {
@@ -20,7 +20,7 @@ export class Tale {
   sync() {
     const s = this.s; if (!s) return; this.shown = null; this.el?.remove(); this.el = null; if (this.g.trade.open) { this.el = this.counter(this.g.trade); this.ui.root.append(this.el); this.el.querySelector('.items button')?.focus({ preventScroll: true }); return; } if (!s.on) { this.cardEl?.remove(); this.cardEl = null; return; }
     if (s.card) { if (!this.cardEl) { const c = s.card; this.cardEl = h('div', { class: 'card' + (c.end ? ' end' : ''), role: 'status' }, h('div', { class: 'title' }, c.title), h('p', {}, c.end ? c.line || 'The city is still open. So is the bag.' : `Chapter ${NTH[c.n - 1]}`)); this.ui.root.append(this.cardEl); } } else if (this.cardEl) { const e = this.cardEl; this.cardEl = null; e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, fill: 'forwards' }).onfinish = () => e.remove(); }
-    if (s.shopping) this.el = this.shop(); else if (s.talk) this.el = this.speech(s.talk); else if (s.dealing) this.el = haggle(this); else if (s.hand) this.el = handover(this); else if (s.page) this.el = ledger(this); if (this.el) { this.ui.root.append(this.el); this.el.querySelector('button')?.focus({ preventScroll: true }); }
+    if (s.shopping) this.el = this.shop(); else if (s.talk) this.el = this.speech(s.talk); else if (s.dealing) this.el = haggle(this); else if (s.hand) this.el = handover(this); else if (s.rough) this.el = pockets(this); else if (s.page) this.el = laptop(this); if (this.el) { this.ui.root.append(this.el); (this.el.querySelector('nav [aria-current]') || this.el.querySelector('button'))?.focus({ preventScroll: true }); }
   }
   speech(t) {
     const p = h('p', { 'aria-label': t.text }), done = (n) => { this.g.audio.click(1); t.done(n); }; let i = 0, tick = 0; const total = [...t.text], full = () => { clearInterval(tick); tick = 0; p.textContent = t.text; }, opts = t.choices ? h('div', { class: 'opts', onkeydown: (e) => this.ui.arrows(e) }, t.choices.map((c, n) => h('button', { onclick: (e) => { e.stopPropagation(); done(n); } }, h('kbd', {}, n + 1), c))) : h('button', { class: 'on', onclick: (e) => { e.stopPropagation(); tick ? full() : done(0); } }, 'Continue');

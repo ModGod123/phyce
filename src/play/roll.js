@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Craft } from './goods.js';
 import { L } from '../core/geo.js';
 import { looseMaterial, patch } from '../core/materials.js';
-import { STRAINS } from './items.js';
+import { STRAINS, FLOWERS } from './items.js';
 import { ROOM } from '../story/places.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), E = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ')), clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, sm = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, TAU = Math.PI * 2, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rnd = (k) => { const s = Math.sin(k * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
@@ -173,6 +173,6 @@ export class RollTable {
   choose(k, v) { this[k] = v; if (k === 'strain') this.sow(); this.wants = null; this.g.audio.click(0); }
 }
 /** What the screen says about rolling. */
-RollTable.prototype.words = { title: 'Rolling table', prompt: 'Roll a joint', go: 'Start rolling', again: 'Roll another', use: 'Light it', steps: STEP_NAMES, picks: [['Flower', STRAINS, 'strain'], ['Paper', SIZES, 'size']],
+RollTable.prototype.words = { title: 'Rolling table', prompt: 'Roll a joint', go: 'Start rolling', again: 'Roll another', use: 'Light it', steps: STEP_NAMES, picks: [['Flower', FLOWERS, 'strain'], ['Paper', SIZES, 'size']],
   parts: { grind: 'Grind', filter: 'Filter', fill: 'Filling', tight: 'Firmness', tuck: 'Tuck', gum: 'Gum', seal: 'Seam', pack: 'Packing', twist: 'Twist' },
   advice: { grind: 'Grind a little longer, but stop before it turns to dust.', filter: 'Set the filter flush with the end of the paper.', fill: 'Spread the flower more evenly along the paper.', tight: 'Stop shaping when it feels firm, not hard.', tuck: 'Tuck slower, so it doesn’t spring back.', gum: 'Wet the whole edge, once, lightly.', seal: 'Press the seam down along its whole length.', pack: 'Three to six taps at the open end is plenty.', twist: 'Two or three turns closes the end without tearing it.' } };

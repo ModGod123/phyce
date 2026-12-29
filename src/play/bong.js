@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { L } from '../core/geo.js';
 import { looseMaterial, patch } from '../core/materials.js';
-import { STRAINS } from './items.js';
+import { STRAINS, FLOWERS } from './items.js';
 import { ROOM } from '../story/places.js';
 import { RollTable, band } from './roll.js';
 
@@ -24,7 +24,7 @@ export const harsh = (s) => (s.smoke > 0.98 ? 1 : 0) + (s.water < 0.3 || s.water
 /** Packing and smoking a bong on the coffee table, from filling the water to blowing rings. */
 export class BongTable extends RollTable {
   constructor(g) { super(g, BONG); }
-  get words() { return { title: 'The bong', prompt: 'Pack the bong', go: 'Start', use: 'Take another hit', again: 'Pack a fresh bowl', steps: STEPS, picks: [['Flower', STRAINS, 'strain'], ['Bowl', BOWLS, 'size']], parts: { water: 'Water', ice: 'Ice', grind: 'Grind', load: 'Load', tamp: 'Packing', milk: 'Milk', clear: 'Clearing', hold: 'Hold' }, advice: { water: 'Fill it until the stem is covered, no higher.', ice: 'Two or three cubes make it smoother.', grind: 'Stop grinding while it is still fluffy.', load: 'Fill the bowl level with the rim.', tamp: 'Two to four light presses. It still has to breathe.', milk: 'Let go when the glass turns white, before it goes stale.', clear: 'Keep pulling until the glass is empty.', hold: 'Two to five seconds is enough.' } }; }
+  get words() { return { title: 'The bong', prompt: 'Pack the bong', go: 'Start', use: 'Take another hit', again: 'Pack a fresh bowl', steps: STEPS, picks: [['Flower', FLOWERS, 'strain'], ['Bowl', BOWLS, 'size']], parts: { water: 'Water', ice: 'Ice', grind: 'Grind', load: 'Load', tamp: 'Packing', milk: 'Milk', clear: 'Clearing', hold: 'Hold' }, advice: { water: 'Fill it until the stem is covered, no higher.', ice: 'Two or three cubes make it smoother.', grind: 'Stop grinding while it is still fluffy.', load: 'Fill the bowl level with the rim.', tamp: 'Two to four light presses. It still has to breathe.', milk: 'Let go when the glass turns white, before it goes stale.', clear: 'Keep pulling until the glass is empty.', hold: 'Two to five seconds is enough.' } }; }
   get order() { return Object.keys(STEPS); }
   get S() { return BOWLS[this.size] || BOWLS.party; }
   get canUse() { return this.s.amount > 0.12; }
