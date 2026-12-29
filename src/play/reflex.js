@@ -29,6 +29,7 @@ export class Reflex {
   /** One person's injuries for this frame. True while they are too busy to do anything else. */
   tick(p, dt, fast, focus) {
     const I = p.inj; if (!I && !p.reel && !p.dying && !p.clutch) return false; const P = this.g.people, ease = (a, b, r) => (a || 0) + (b - (a || 0)) * Math.min(1, dt * r);
+    if ((p.up ?? 1) < 1) p.reel = null; // a stagger ends when they fall
     if (p.clutch) { p.clutch.t -= dt; p.clutchK = ease(p.clutchK, p.clutch.t > 0 ? 1 : 0, 7); if (p.clutch.t <= 0 && p.clutchK < 0.02) p.clutch = null; } if (I) { p.limp ||= [0, 0]; p.limp[0] = ease(p.limp[0], cap(I.legL), 5); p.limp[1] = ease(p.limp[1], cap(I.legR), 5); if (p.hp > 0 && (I.gut > 1 || I.crawl)) { p.hp -= dt * 1.5; if (p.hp <= 0) { p.dying = 0.01; if (I.mine) this.sb.harm(p, 'shooting'); else if (p.mind) this.sb.combat.disarm(p); } } }
     const R = p.reel, w = R ? Math.sin(Math.PI * Math.min(1, 0.18 + (R.t / R.dur) * 0.82)) * R.k : 0, fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), S = (p.sway ||= { f: 0, s: 0, w: 0 }); S.w = ease(S.w, w, 14); if (R) { S.f = R.x * fx + R.z * fz; S.s = -R.x * fz + R.z * fx; }
     if ((R || p.dying || I?.crawl) && P.struck(p, fast)) return true;
