@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, protocol, net, shell } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, protocol, net, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -33,6 +33,8 @@ function createWindow() {
     icon: path.join(DIST, 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
   });
+  // Alt+F4 quits, from fullscreen too.
+  win.webContents.on('before-input-event', (e, k) => { if (k.type !== 'keyUp' && k.alt && k.key === 'F4') { e.preventDefault(); app.quit(); } });
   win.once('ready-to-show', () => win.show());
   win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://phyce/')) e.preventDefault(); });
@@ -43,6 +45,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.whenReady().then(() => {
+    Menu.setApplicationMenu(null); // its hidden shortcuts closed the window on Ctrl+W and reloaded it on Ctrl+R
     fs.mkdirSync(dataDir(), { recursive: true });
     protocol.handle('app', (req) => {
       const rel = decodeURIComponent(new URL(req.url).pathname);

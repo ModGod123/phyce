@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ITEMS, itemGeometry } from './items.js';
 import { isGun } from './gunmesh.js';
 import { KERB } from '../world/city.js';
+import { pace } from '../world/anim.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, E = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ')), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // The same grips the player's hands use, turned into the frame of a body's wrist.
@@ -17,7 +18,7 @@ const melee = (w) => ITEMS[w]?.cls === 'melee' || w === 'fists';
 export class Combat {
   constructor(game, sb) { this.g = game; this.sb = sb; this.list = []; this.pools = {}; this.t = 0; game.people.actors = this.list; }
   add(kind, x, z, o = {}) {
-    const g = this.g, p = o.person || g.people.make(kind); Object.assign(p, { move: 0, cur: 0, texts: false, phone: 0, panic: 0, fight: false, hp: o.hp || 100, gone: false, up: 1, fromT: 0, scared: 0, swing: 0.5, cuts: null, wounds: null, tear: null, bleed: 0, pooled: false }); p.mind = { team: o.team, weapon: o.weapon || 'fists', out: false, mad: false, aim: 0, cool: 0.6 + Math.random() * 0.8, burst: 0, mag: 0, see: 0, acc: o.acc ?? 0.5, home: o.home || null, side: Math.random() < 0.5 ? -1 : 1, t: Math.random(), lie: 0, chat: Math.random() * 9 }; p.mind.mag = ITEMS[p.mind.weapon]?.mag || 0;
+    const g = this.g, p = o.person || g.people.make(kind); Object.assign(p, { inj: null, limp: null, clutch: null, clutchK: 0, reel: null, sway: null, dying: 0, tough: (o.hp || 100) / 100, move: 0, cur: 0, texts: false, phone: 0, panic: 0, fight: false, hp: o.hp || 100, gone: false, up: 1, fromT: 0, scared: 0, swing: 0.5, cuts: null, wounds: null, tear: null, bleed: 0, pooled: false }); p.mind = { team: o.team, weapon: o.weapon || 'fists', out: false, mad: false, aim: 0, cool: 0.6 + Math.random() * 0.8, burst: 0, mag: 0, see: 0, acc: o.acc ?? 0.5, home: o.home || null, side: Math.random() < 0.5 ? -1 : 1, t: Math.random(), lie: 0, chat: Math.random() * 9 }; p.mind.mag = ITEMS[p.mind.weapon]?.mag || 0;
     if (o.dye) p.dye = new THREE.Color(o.dye); p.pos.set(x, groundAt(x, z), z); if (o.yaw !== undefined) p.yaw = o.yaw; this.list.push(p); return p;
   }
   remove(p) { const i = this.list.indexOf(p); if (i >= 0) this.list.splice(i, 1); if (p.rag) this.sb.rags.stop(p); p.gone = true; p.reachL = p.reachR = null; }
@@ -47,6 +48,7 @@ export class Combat {
   }
   /** Steps towards a direction, feeling along walls and keeping off each other's toes. */
   go(p, dt, x, z, sp) {
+    sp *= pace(p);
     const m = p.mind, { R, world } = this.sb.phys; if (sp > 0.1) { m.feel = (m.feel || 0) - dt; if (m.feel < 0) { m.feel = 0.18; const free = (a) => { const c = Math.cos(a), s = Math.sin(a), nx = x * c - z * s, nz = x * s + z * c; return !world.castRay(new R.Ray({ x: p.pos.x, y: p.pos.y + 0.7, z: p.pos.z }, { x: nx, y: 0, z: nz }), 1.5, true, R.QueryFilterFlags.EXCLUDE_KINEMATIC, undefined, this.g.walker.col); }; m.bend = 0; if (!free(0)) for (const a of [0.6, 1.1, 1.6, 2.2]) { if (free(a * m.side)) { m.bend = a * m.side; break; } if (free(-a * m.side)) { m.bend = -a * m.side; m.side = -m.side; break; } } } if (m.bend) { const c = Math.cos(m.bend), s = Math.sin(m.bend); [x, z] = [x * c - z * s, x * s + z * c]; } }
     p.cur = (p.cur || 0) + (sp - (p.cur || 0)) * Math.min(1, dt * 7); if (p.cur > 0.05 && sp > 0) { m.dx = x; m.dz = z; } p.pos.x += (m.dx || 0) * p.cur * dt; p.pos.z += (m.dz || 0) * p.cur * dt; for (const o of this.list) { if (o === p || o.rag) continue; const ax = p.pos.x - o.pos.x, az = p.pos.z - o.pos.z, q = Math.hypot(ax, az); if (q < 0.7 && q > 0.001) { p.pos.x += (ax / q) * (0.7 - q) * 0.3; p.pos.z += (az / q) * (0.7 - q) * 0.3; } }
     const back = p.cur > 0.4 && Math.cos(p.yaw) * -(m.dz || 0) - Math.sin(p.yaw) * (m.dx || 0) < -0.3 ? -1 : 1; p.move = p.cur > 3 ? 1.7 : Math.min(1, p.cur / 1.4); p.phase += p.cur * (p.cur > 3 ? 2.7 : 4) * dt * back; p.pos.y += (groundAt(p.pos.x, p.pos.z) - p.pos.y) * Math.min(1, dt * 12);
@@ -66,7 +68,7 @@ export class Combat {
   shoot(p, T, D, S) {
     const m = p.mind, d = ITEMS[m.weapon], o = this.muzzle(p), g = this.g; m.back = 1; g.audio.shotAt(d.snd, o, D); this.sb.guns.flash(o, 0.05, 30); this.sb.parts.puff(o.x, o.y, o.z, 0, 0.4, 0, 0.12, 0.95, 0.06, 1, 0, 0.6); this.sb.parts.puff(o.x, o.y, o.z, 0, 0.5, 0, 0.08, 0.12, 0.7);
     // Harder to hit when far away, moving fast, or when the shooter is hurried; easier when you stand still.
-    const v = g.car ? Math.abs(g.car.drive?.speed || 0) : g.walker.speed || 0, miss = (0.012 + 0.03 * (1 - m.acc)) * (1 + v * (g.car ? 0.05 : 0.16)) * (p.cur > 1 ? 1.4 : 1), n = d.pellets || 1; for (let k = 0; k < n; k++) { const dir = T.clone().sub(o).normalize(), s = miss + (d.pellets ? 0.05 : 0); dir.x += (Math.random() - 0.5) * 2 * s; dir.y += (Math.random() - 0.5) * 1.4 * s; dir.z += (Math.random() - 0.5) * 2 * s; this.ray(p, o, dir.normalize(), d, S[3]); }
+    const v = g.car ? Math.abs(g.car.drive?.speed || 0) : g.walker.speed || 0, miss = (0.012 + 0.03 * (1 - m.acc)) * (1 + v * (g.car ? 0.05 : 0.16)) * (p.cur > 1 ? 1.4 : 1) * (1 + (p.inj?.arm || 0) * 1.5), n = d.pellets || 1; for (let k = 0; k < n; k++) { const dir = T.clone().sub(o).normalize(), s = miss + (d.pellets ? 0.05 : 0); dir.x += (Math.random() - 0.5) * 2 * s; dir.y += (Math.random() - 0.5) * 1.4 * s; dir.z += (Math.random() - 0.5) * 2 * s; this.ray(p, o, dir.normalize(), d, S[3]); }
   }
   /** One round from somebody else's gun, wherever it ends up. */
   ray(p, o, dir, d, dmg) {

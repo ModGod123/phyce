@@ -23,11 +23,18 @@ export class Ragdolls {
     p.rag = r; this.live.push(r); this.write(r); return r;
   }
   hit(r, at, imp) { let best = r.bodies[0], bd = 9; for (const b of r.bodies) { const t = b.translation(), d = Math.hypot(t.x - at.x, t.y - at.y, t.z - at.z); if (d < bd) { bd = d; best = b; } } best.applyImpulse(imp, true); r.bodies[0].applyImpulse({ x: imp.x * 0.5, y: imp.y * 0.5, z: imp.z * 0.5 }, true); r.still = 0; }
+  /** Muscle: legs that buckle instead of vanishing, an effort to stay upright, a hand to the wound, and squirming while there's life left. */
+  strain(r, dt) {
+    dt = Math.min(dt, 0.05); const p = r.p, B = r.bodies, alive = p.hp > 0, knee = (k, at, s) => r.joints[4 + k]?.configureMotorPosition(at, s, s * 0.14); r.tone = Math.max(0, r.tone - dt * 0.95); r.sore = alive || r.tone > 0;
+    const hip = B[10].translation(), up = hip.y - (r.y0 ??= p.pos.y) > 0.4 * r.h ? r.tone : 0; if (up > 0) { for (const b of [B[0], B[10]]) b.applyImpulse({ x: 0, y: 38 * 9.81 * 0.95 * up * dt, z: 0 }, true); const u = rot(B[0].rotation(), 0, 1, 0), k = 34 * up * dt; B[0].applyTorqueImpulse({ x: -u.z * k, y: 0, z: u.x * k }, true); knee(0, -0.5 - r.age * 1.2, 260 * up); knee(1, -0.35 - r.age * 1.6, 260 * up); }
+    else if (alive && r.age > 0.7) { const bad = p.limp || [0, 0]; for (const k of [0, 1]) knee(k, -0.95 + 0.6 * Math.sin(r.age * (2.1 + k * 0.7) + (p.seed || 0) * 9) - 0.4 * bad[k], 14); } else for (const k of [0, 1]) knee(k, 0, 0);
+    const c = p.clutch?.at; if (!c || (!alive && r.tone <= 0)) return; const T = B[{ gut: 10, chest: 0, head: 9, armL: 5, armR: 7, legL: 1, legR: 3 }[c]], a = T.translation(); for (const f of c === 'gut' ? [6, 8] : [c === 'armL' || c === 'legR' ? 8 : c === 'armR' || c === 'legL' ? 6 : 8]) { const q = B[f].translation(), v = B[f].linvel(), w = T.linvel(), s = 9 * dt, I = { x: ((a.x - q.x) * 6 - (v.x - w.x)) * s, y: ((a.y - q.y) * 6 - (v.y - w.y)) * s, z: ((a.z - q.z) * 6 - (v.z - w.z)) * s }; B[f].applyImpulse(I, true); T.applyImpulse({ x: -I.x, y: -I.y, z: -I.z }, true); }
+  }
   stop(p) { const r = p.rag; if (!r) return; for (const b of r.bodies) { this.byHandle.delete(b.handle); this.p.world.removeRigidBody(b); } this.free.push(r.slot); this.live.splice(this.live.indexOf(r), 1); p.rag = null; }
   /** Copies the bodies back onto the bones. */
   write(r) {
     const p = r.p, T = r.bodies[10].translation(), J = r.rig.J, h = r.h, S = r.spec.body, bq = p.bq, bp = p.bp; r.origin = { x: T.x, y: T.y, z: T.z }; p.pos.set(T.x, T.y - J[0][1] * h, T.z); const Qs = (r.q ||= new Float32Array(44)); r.bodies.forEach((b, k) => { const q = b.rotation(); Qs[k * 4] = q.x; Qs[k * 4 + 1] = q.y; Qs[k * 4 + 2] = q.z; Qs[k * 4 + 3] = q.w; });
     for (let b = 0; b < NB; b++) { const k = OF[b], t = r.bodies[k].translation(), c = S[k].c, o = rot({ x: Qs[k * 4], y: Qs[k * 4 + 1], z: Qs[k * 4 + 2], w: Qs[k * 4 + 3] }, (J[b][0] - c[0]) * h, (J[b][1] - c[1]) * h, (J[b][2] - c[2]) * h); for (let i = 0; i < 4; i++) bq[b * 4 + i] = Qs[k * 4 + i]; if (BETWEEN[b] !== undefined && !(b === 3 && r.headless)) nlerp(bq, b * 4, Qs, BETWEEN[b] * 4, 0.5); const x = t.x - T.x + o.x, y = t.y - T.y + o.y, z = t.z - T.z + o.z; rows(p.M, b, bq, b * 4, x, y, z, h, J[b]); bp[b * 3] = x; bp[b * 3 + 1] = y + J[0][1] * h; bp[b * 3 + 2] = z; }
   }
-  update(dt) { for (const r of [...this.live]) { r.age += dt; const v = r.bodies[0].linvel(); r.still = Math.hypot(v.x, v.y, v.z) < 0.35 ? r.still + dt : 0; this.write(r); if (r.bodies[0].translation().y < -6) { this.stop(r.p); r.p.gone = true; } } }
+  update(dt) { for (const r of [...this.live]) { r.age += dt; const v = r.bodies[0].linvel(); r.still = Math.hypot(v.x, v.y, v.z) < 0.35 ? r.still + dt : 0; if (r.tone > 0 || r.sore) this.strain(r, dt); this.write(r); if (r.bodies[0].translation().y < -6) { this.stop(r.p); r.p.gone = true; } } }
 }

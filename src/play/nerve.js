@@ -14,7 +14,7 @@ export class Nerve {
   /** Whoever is standing closest to the line of fire, if nothing is in the way. */
   target() {
     const g = this.g, { o, d } = this.sb.guns.ray(), eye = this.sb.guns.eye(), aim = this.sb.guns.aim; let best = null, bs = Math.cos(aim > 0.4 ? 0.075 : 0.13); const list = g.people.active || [];
-    for (const p of list) { if (p.mind || p.gone || p.rag || p.hp <= 0) continue; const x = p.pos.x - o.x, z = p.pos.z - o.z, flat = Math.hypot(x, z), y = Math.max(p.pos.y + 0.3, Math.min(p.pos.y + 1.75, o.y + (d.y / (Math.hypot(d.x, d.z) || 1e-3)) * flat)) - o.y, l = Math.hypot(x, y, z); if (l > (aim > 0.4 ? 26 : 11)) continue; const c = (x * d.x + y * d.y + z * d.z) / l; if (c > bs) { bs = c; best = p; } }
+    for (const p of list) { if (p.mind || p.gone || p.rag || p.hp <= 0 || p.inj?.crawl) continue; const x = p.pos.x - o.x, z = p.pos.z - o.z, flat = Math.hypot(x, z), y = Math.max(p.pos.y + 0.3, Math.min(p.pos.y + 1.75, o.y + (d.y / (Math.hypot(d.x, d.z) || 1e-3)) * flat)) - o.y, l = Math.hypot(x, y, z); if (l > (aim > 0.4 ? 26 : 11)) continue; const c = (x * d.x + y * d.y + z * d.z) / l; if (c > bs) { bs = c; best = p; } }
     if (best && !this.sb.combat.clearLine(eye, { x: best.pos.x, y: best.pos.y + 1.3, z: best.pos.z })) return null; return best;
   }
   update(dt) {

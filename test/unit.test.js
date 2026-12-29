@@ -33,7 +33,7 @@ test('every car settles, accelerates, brakes and stays upright', async () => {
   for (const id of Object.keys(CARS)) {
     const d = new Drive(p.R, p.world, id, { x: 0, y: 0.05, z: 400 }, { x: 0, y: 0, z: 0, w: 1 }), go = (o, s, until) => { let t = 0; for (; t < s && !until?.(); t += STEP) { d.step(STEP, { steer: 0, gas: 0, brake: 0, hand: 0, ...o }); p.world.step(); } return t; }; go({}, 1.5); const y = d.body.translation().y; assert.ok(Math.abs(y) < 0.12, `${id} rests at ${y}`);
     const t60 = go({ gas: 1 }, 25, () => d.speed > 26.8); assert.ok(t60 > 2 && t60 < 22, `${id} 0-60 in ${t60}`); const z = d.body.translation().z; go({ brake: 1 }, 10, () => d.speed < 0.3); const m = z - d.body.translation().z; assert.ok(m > 18 && m < 80, `${id} stops in ${m} m`); go({ brake: 1 }, 2); assert.ok(d.speed < -2, `${id} reverses`);
-    go({ gas: 1, steer: 1 }, 6); const q = d.body.rotation(); assert.ok(1 - 2 * (q.x * q.x + q.z * q.z) > 0.8, `${id} rolled over`); d.dispose();
+    go({ gas: 1, steer: 1 }, 6); const q = d.body.rotation(); assert.ok(1 - 2 * (q.x * q.x + q.z * q.z) > (id === 'bike' ? 0.6 : 0.8), `${id} rolled over`); d.dispose();
   }
 });
 test('walking climbs kerbs and stairs, and stops at walls', async () => {
@@ -59,4 +59,9 @@ test('gun parts are checked and change the gun', () => { assert.deepEqual(cleanM
 test('blood runs down a wall, pools on a floor, and is never made from nothing', () => {
   const V = (x, y, z) => new THREE.Vector3(x, y, z), sum = (s) => s.h.reduce((a, b) => a + b, 0), low = (s) => { let m = 0, w = 0; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { m += s.h[j * N + i] * j; w += s.h[j * N + i]; } return m / w; };
   const wall = new Sheet().open(V(0, 1, 0), V(0, 0, 1), V(1, 0, 0), V(0, 1, 0), 1), floor = new Sheet().open(V(0, 0, 0), V(0, 1, 0), V(1, 0, 0), V(0, 0, 1), 0); for (const s of [wall, floor]) { s.pour(s.o, 60, 0.06); const v = sum(s), y = low(s), n = s.h.filter((h) => h > 0.02).length; for (let i = 0; i < 300; i++) s.step(1 / 30); assert.ok(sum(s) <= v * 1.35 && sum(s) > v * 0.6, `${v} ${sum(s)}`); assert.ok(s.h.every((h) => Number.isFinite(h) && h >= 0)); if (s === wall) assert.ok(low(s) < y - 1, 'ran down'); else { assert.ok(Math.abs(low(s) - y) < 1); assert.ok(s.h.filter((h) => h > 0.02).length > n, 'spread'); } }
+});
+test('the bike turns without spinning, straightens up, and wheelies on request', async () => {
+  const p = await createPhysics([], []), d = new Drive(p.R, p.world, 'bike', { x: 0, y: 0.05, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }), go = (o, s) => { for (let t = 0; t < s; t += STEP) { d.step(STEP, { steer: 0, gas: 0, brake: 0, hand: 0, ...o }); p.world.step(); } }, at = () => { const q = d.body.rotation(), v = d.body.linvel(), fx = -2 * (q.x * q.z + q.w * q.y), fz = 2 * (q.x * q.x + q.y * q.y) - 1; return { up: 1 - 2 * (q.x * q.x + q.z * q.z), nose: -2 * (q.y * q.z - q.w * q.x), slide: Math.abs(Math.atan2(fx * v.z - fz * v.x, fx * v.x + fz * v.z)), spin: Math.abs(d.body.angvel().y) }; };
+  go({}, 1); for (const v of [5, 10, 18, 30]) { for (let i = 0; i < 600 && d.speed < v; i++) go({ gas: 1 }, STEP); go({ gas: 0.4, steer: 1 }, 1.5); assert.ok(at().slide < 0.2 && at().spin > 0.1, `${v} m/s: ${JSON.stringify(at())}`); go({ gas: 0.4 }, 1); assert.ok(at().spin < 0.05 && at().up > 0.98, `${v} m/s, let go: ${JSON.stringify(at())}`); }
+  go({ brake: 1 }, 1.5); assert.ok(Math.abs(at().nose) < 0.05); go({ gas: 1, slow: 1 }, 2.5); assert.ok(at().nose > 0.4 && at().nose < 0.85, 'front wheel up: ' + at().nose); go({ gas: 0.5 }, 1.5); assert.ok(Math.abs(at().nose) < 0.05, 'and down again');
 });

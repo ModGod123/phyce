@@ -6,7 +6,8 @@ import { carGeometry, PART, partGeometry } from '../src/play/carmesh.js';
 import { CARS } from '../src/play/carspecs.js';
 import { Body, cleanInv, invDefaults, stow, subDefaults, SUBSTANCES, ITEMS, ORDER, HOT, itemGeometry } from '../src/play/items.js';
 import { gunParts } from '../src/play/gunmesh.js';
-import { pose, PLAIN, bend } from '../src/world/anim.js';
+import { pose, PLAIN, bend, pace } from '../src/world/anim.js';
+import { Reflex } from '../src/play/reflex.js';
 import { EFFECT } from '../src/trip/effects.js';
 
 async function crash(kph, cfg = {}, type = 'sedan', wall = { x: 0, y: 0, z: -6, w: 20, h: 5, d: 4 }) {
@@ -56,3 +57,10 @@ test('the shop sells every substance once, plus the antidote', () => {
 test('chapters are complete', () => { assert.equal(CHAPTERS.length, 18); assert.equal(CHAPTERS.at(-1).title, 'Come Down'); for (const c of CHAPTERS) { assert.ok(c.title && c.about && c.steps.length); for (const s of c.steps) assert.equal(typeof s.run, 'function'); } });
 test('older story saves keep their place', () => { const up = (ch, s, top, flags = {}) => { const u = Story.upgrade({ v: 1, ch, s, top, inv: {}, flags }); return [u.v, u.ch, u.s, u.top]; }; assert.deepEqual(up(4, 1, 5), [2, 4, 1, 5]); assert.deepEqual(up(7, 1, 7), [2, 7, 0, 7]); assert.deepEqual(up(8, 0, 7, { done: true }), [2, 18, 0, 17]); assert.equal(CHAPTERS[7].title, 'Eight Tickets'); });
 test('a ray with no direction hits nothing instead of halting the physics', async () => { const { R, world } = await createPhysics([], []), at = { x: 0, y: -0.05, z: 0 }; world.step(); for (const d of [{ x: 0, y: 0, z: 0 }, { x: NaN, y: 0, z: 0 }]) for (const k of ['castRay', 'castRayAndGetNormal']) assert.equal(world[k](new R.Ray(at, d), 1, true), null); assert.ok(world.castRay(new R.Ray({ x: 0, y: 1, z: 0 }, { x: 0, y: -1, z: 0 }), 5, true)); });
+test('wounds land where the shot did: limps, dropped guns, crawling, and nothing when switched off', async () => {
+  const p0 = await createPhysics([], []), R = new Ragdolls(p0), dropped = [], sb = { cfg: { react: 1 }, rags: R, knock(p, v, ko, tone) { p.ko = ko; const r = R.start(p, v, 1); r.tone = tone; return r; }, combat: { disarm: (p) => dropped.push(p) }, harm() {}, gore: { limb: (p, at) => at.part } }, X = new Reflex({ people: { player: null, struck: () => false } }, sb), make = (o = {}) => { const p = { pos: new THREE.Vector3(0, 0.15, 0), yaw: 0, h: 1, hp: 100, phase: 0, move: 0, up: 1, tough: 1, seed: 0.2, ...o }; pose(p, 0); return p; }, dir = new THREE.Vector3(0, 0, -1), at = (part) => Object.assign(new THREE.Vector3(0, 1, 0), { part });
+  const a = make(); X.hit(a, at('legL'), dir, 34); assert.ok(a.inj.legL > 0.6 && a.inj.legR === 0); assert.ok(pace(a) < 0.65, String(pace(a))); assert.equal(pace(make()), 1); if (a.rag) R.stop(a);
+  const b = make(); for (let i = 0; i < 4; i++) { X.hit(b, at('shinR'), dir, 34); X.hit(b, at('legL'), dir, 34); if (b.rag) R.stop(b); } b.up = 0; for (let i = 0; i < 5; i++) X.tick(b, 1 / 30, [], { x: 0, z: 5 }); assert.ok(b.inj.crawl, 'both legs gone: crawls'); pose(b, 1); assert.ok(b.M.every(Number.isFinite));
+  for (let i = 0; i < 40; i++) { const c = make({ mind: { out: true, weapon: 'smg' } }); X.hit(c, at('armR'), dir, 34); if (c.rag) R.stop(c); } assert.ok(dropped.length > 12 && dropped.length < 40, String(dropped.length)); sb.cfg.react = 0; const d = make(); X.hit(d, at('legL'), dir, 34); assert.equal(d.inj, undefined);
+  const drop = (tone) => { const p = make(); const r = sb.knock(p, new THREE.Vector3(), 2, tone); p.clutch = { at: 'gut', t: 9 }; for (let i = 0; i < 48; i++) { p0.world.step(); if (i % 2) R.update(1 / 60); } const y = r.bodies[0].translation().y; for (let i = 0; i < 900; i++) { p0.world.step(); if (i % 2) R.update(1 / 60); } assert.ok(r.bodies.every((q) => { const t = q.translation(); return Number.isFinite(t.x + t.y + t.z) && t.y > -0.2 && Math.hypot(t.x, t.z) < 4; })); assert.ok(r.still > 0.9, 'comes to rest so they can get up'); R.stop(p); return y; }; const limp = drop(0), tense = drop(0.8); assert.ok(tense > limp + 0.1, `muscle slows the fall: ${limp} ${tense}`);
+});

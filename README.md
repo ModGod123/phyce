@@ -6,11 +6,12 @@ A first-person and third-person city you can walk and drive, with a hallucinatio
 
 ## Play
 
-Unzip `PHYCE-1.7.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-1.7.0.exe` to install it. Windows 10 or 11, 64-bit, with a dedicated graphics card recommended. The game isn't code-signed, so Windows SmartScreen may ask you to confirm: choose **More info**, then **Run anyway**.
+Unzip `PHYCE-1.8.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-1.8.0.exe` to install it. Windows 10 or 11, 64-bit, with a dedicated graphics card recommended. The game isn't code-signed, so Windows SmartScreen may ask you to confirm: choose **More info**, then **Run anyway**.
 
 | Key | Does |
 | --- | --- |
 | W A S D, mouse | Walk or drive, look |
+| Ctrl + W | On a motorbike: wheelie |
 | Shift, Space, Ctrl | Sprint (hold breath with a scope, nitro in a car), jump (handbrake), walk slowly |
 | F | Get in or out of any car, talk to wizards, pick things up, ride the tower lift |
 | V, C | Switch camera, look behind |
@@ -29,6 +30,7 @@ Unzip `PHYCE-1.7.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-1.7.0.e
 | Left click | Punch, shoot, throw, smoke or take what you're holding |
 | Right click, R, Y | Aim, reload (or flip your car if your hands are empty), fire mode |
 | P, U, Esc | Music, hide the interface, pause |
+| Alt + F4 | Quit |
 
 Every key can be changed under Controls.
 
@@ -65,6 +67,8 @@ You start with bare hands. Five wizards stand somewhere in the city; find one, p
 Cars have drivers, and sometimes passengers. Shoot the driver and the car rolls to a stop. Stop next to one and press F to take it.
 
 People notice a gun pointed at them. Most put their hands up or run, and a few fight back. While their hands are up, press F to take what they have; with nothing in your hand, F talks to them. Drivers may hand over the car.
+
+Where you hit someone matters. A leg shot trips them or leaves a limp, and two bad legs leave them crawling. An arm shot can make them drop their gun and spoils their aim. A gut shot doubles them over and may bleed out. Some people stagger a few steps before they fall. **People** in the dev menu sets how strong this is, or turns it off.
 
 Cars hit you too. A slow one knocks you over, a fast one kills you, and a motorbike throws you off when it hits something.
 
