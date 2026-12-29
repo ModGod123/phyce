@@ -6,7 +6,7 @@ A first-person and third-person city you can walk and drive, with a hallucinatio
 
 ## Play
 
-Unzip `PHYCE-1.5.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-1.5.0.exe` to install it. Windows 10 or 11, 64-bit, with a dedicated graphics card recommended. The game isn't code-signed, so Windows SmartScreen may ask you to confirm: choose **More info**, then **Run anyway**.
+Unzip `PHYCE-1.6.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-1.6.0.exe` to install it. Windows 10 or 11, 64-bit, with a dedicated graphics card recommended. The game isn't code-signed, so Windows SmartScreen may ask you to confirm: choose **More info**, then **Run anyway**.
 
 | Key | Does |
 | --- | --- |
@@ -32,14 +32,23 @@ Every key can be changed under Controls.
 
 ## Story
 
-Eight chapters, from the main menu. You have five dollars, a man in the park has one tab of LSD, and your couch is across the street behind the red door. After the second chapter his bag is open: everything in it costs $5, and the gangs have full pockets.
+Eighteen chapters, from the main menu. You have five dollars, a man in the park has one tab of LSD, and your couch is across the street behind the red door. After the second chapter his bag is open: everything in it costs $5, and the gangs have full pockets.
 
 - The gold marker shows where to go. In a conversation, press a number to answer and `Esc` to skip a line.
 - The story saves itself at every step. Dying puts you back at the start of the step you were on.
 - Finished chapters can be replayed from the **Story** page. There are two endings, and the city stays open afterwards.
+- The dev menu, the garage and the hallucination editor are locked in the story. Press their key and a keypad comes up; the code is **7002**, and it stays unlocked until you leave the story.
+- Bosses show a health bar at the top. Each one has a trick to it, and the goal line tells you what it is.
+- Story saves from version 1.5 carry over: the new chapters sit just before the last one.
 - **N** still returns to normal vision at any moment and never blocks the story.
 
 `node test/story.mjs` plays the whole thing twice, once to each ending.
+
+## Trippy Walks
+
+A forest with no end. Follow the path or leave it; there is nothing to finish. The woods change every couple of hundred metres, eight kinds in all, and the hallucination never holds still. Press F to let your legs do the walking, `[` and `]` for weaker or stronger, Tab for the hallucination editor, N for normal vision. Your pockets have a few things in them.
+
+The forest is in `src/story/forest.js`: add a wood to `WOODLANDS`, or an effect to `VOICES`.
 
 ## Home
 
@@ -121,7 +130,7 @@ GitHub also builds both files on every push: open the **Actions** tab, pick the 
 | `src/core` | Render pipeline, materials, generated textures, settings, saves |
 | `src/world` | City generator, sky, weather, people and their animation |
 | `src/play` | Vehicle and walking physics, traffic, car shapes, crash damage, ragdolls, weapons, hands, items, gangs, police |
-| `src/story` | Story Mode, its chapters, the apartment and the other place |
+| `src/story` | Story Mode, its chapters and bosses, the apartment, the other place, and the endless forest |
 | `src/audio` | Synthesized sound, psychedelic audio effects, playlist |
 | `src/ui` | Menus, editor, HUD |
 | `electron` | Desktop window and save files |

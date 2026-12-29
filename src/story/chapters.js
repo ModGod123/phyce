@@ -1,19 +1,6 @@
-import * as THREE from 'three';
-import { ROOM, BETWEEN, DOOR, SPOT } from './places.js';
-import { Geo, L } from '../core/geo.js';
+import { V, M, H, J, YOU, IN, far, door, go, couch, gone, walls, clear, ROOM, BETWEEN, DOOR, SPOT, THREE, Geo, L, groundAt } from './bits.js';
 import { looseMaterial } from '../core/materials.js';
-import { groundAt } from '../play/combat.js';
-
-
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), M = 'Mirrow', H = 'The Host', J = 'Juno', YOU = 'You, in the other coat';
-const door = { x: DOOR.x, z: DOOR.z, y: 2.6 }, IN = (s) => s.home.at === 'room', far = (g, p) => Math.hypot(g.focus.x - p.x, g.focus.z - p.z);
-const go = (at, run) => ({ at, run });
-/** Sitting on the couch, which most of the indoor scenes wait for. */
-const couch = async (s, text = 'Sit on the couch', ticks) => { s.goal(text, { x: ROOM.x + SPOT.couch[0], z: ROOM.z + SPOT.couch[2], y: ROOM.y + 1.1 }, ticks); await s.until(() => s.home.seat); s.goal(null); };
-const gone = (s) => { for (const f of s.home.figures) { f.keep = f.scripted = false; f.life = 0; } for (const e of s.home.eyes) { e.keep = false; e.life = Math.min(e.life, 0.5); } };
-const walls = (s, n, life = 60) => { for (let k = 0; k < n; k++) { const a = Math.random() - 0.5, y = ROOM.y + 0.5 + Math.random() * 2, side = k % 3, w = ROOM.w / 2 - 0.02, d = ROOM.d / 2 - 0.02; s.home.eye(side ? V(ROOM.x + (side > 1 ? w : -w), y, ROOM.z + a * 5) : V(ROOM.x + a * 6.6, y, ROOM.z + d), 0.05 + Math.random() * 0.15, { life }); } };
-/** Everyone in one fight, with the count on screen. */
-const clear = async (s, list, text, at) => { s.goal(() => `${text}: ${s.left(list)} left`, { get x() { const p = list.find((q) => q.hp > 0 && !q.gone); return p ? p.pos.x : at.x; }, get z() { const p = list.find((q) => q.hp > 0 && !q.gone); return p ? p.pos.z : at.z; }, y: 2.4 }); await s.until(() => !s.left(list)); };
+import { TICKETS } from './tickets.js';
 
 export const CHAPTERS = [
   { title: 'First Tab', about: 'A man in the park sells one thing.', money: 5, hour: 18.35, clouds: 0.45, at: [38, 22, 1.2], steps: [
@@ -115,15 +102,16 @@ export const CHAPTERS = [
     go('room', async (s) => { s.need('dmt', 1); if (!IN(s)) { s.goal('Go home', door); await s.until(() => IN(s)); } s.locked = 'Not this time.'; await couch(s, 'Sit on the couch'); s.goal('Smoke the DMT'); await s.until(() => { if (!s.g.sb.guns.inv.have.dmt && !s.g.sb.guns.stick && !s.took.includes('dmt')) s.gift('dmt', 1); return s.took.includes('dmt'); }); s.goal(null); s.pin = 'dmt'; walls(s, 20, 9); await s.whisper('The ceiling unfolds. It was only ever folded.', 5); await s.black(() => s.place('between')); }),
     go('between', async (s) => {
       if (s.home.at !== 'between') s.place('between'); const g = s.g, B = BETWEEN, h = s.home; s.need('smg'); g.sb.guns.inv.ammo.smg = Math.max(300, g.sb.guns.inv.ammo.smg || 0); s.pin = 'mescaline'; h.quiet = true; const c = V(B.x, B.y + 6.2, B.z - 6), big = h.eye(c, 2.7, { keep: true, bob: 0.5, hp: 0 }), ring = Array.from({ length: 8 }, (_, k) => h.eye(c, 0.62, { keep: true, hp: 0, orbit: { c, a: (k / 8) * 6.283, r: 8.5, y: 3.4, w: 0.42 } })); await s.whisper('Every seat is taken. Every seat is looking.', 4.5); for (const e of ring) e.hp = 75;
-      const shots = []; let next = 2, rage = false, bar = 1; s.boss = () => bar; const alive = () => ring.filter((e) => e.hp > 0), hit = (e) => { if (e.hp <= 0 && e.keep) { e.keep = false; e.life = 0.5; g.audio.glass(true); g.sb.sparkle(e.pos, 40); g.sb.gore.burst(e.pos, V(0, 1, 0), 1.2); g.emit('hitmark', 2); if (e !== big && !alive().length && !rage) { rage = true; big.hp = 950; big.max = 950; g.emit('caption', 'The big one blinks. It has never had to before.', 4000); } } };
+      const shots = []; let next = 2, rage = false; s.boss = { name: 'The Choir', hp: () => (rage ? big.hp / 950 : ring.reduce((a, e) => a + Math.max(0, e.hp), 0) / 600) }; const alive = () => ring.filter((e) => e.hp > 0), hit = (e) => { if (e.hp <= 0 && e.keep) { e.keep = false; e.life = 0.5; g.audio.glass(true); g.sb.sparkle(e.pos, 40); g.sb.gore.burst(e.pos, V(0, 1, 0), 1.2); g.emit('hitmark', 2); if (e !== big && !alive().length && !rage) { rage = true; big.hp = 950; big.max = 950; g.emit('caption', 'The big one blinks. It has never had to before.', 4000); } } };
       h.onEye = hit; s.goal(() => (rage ? `Shut the last eye: ${Math.max(0, Math.ceil((big.hp / 950) * 100))}%` : `Shut the small eyes: ${alive().length} left`), { get x() { return big.pos.x; }, get z() { return big.pos.z; }, y: B.y + 10 });
       await s.until((dt) => { next -= dt; if (next < 0) { next = rage ? 0.55 : 1.15; const from = rage ? big : alive()[Math.floor(Math.random() * alive().length)]; if (from) { const t = V(g.focus.x, g.focus.y + 1.2, g.focus.z), n = rage ? 3 : 1; for (let k = 0; k < n; k++) { const v = t.clone().sub(from.pos).normalize(); v.x += (k - (n - 1) / 2) * 0.16; v.normalize().multiplyScalar(rage ? 13 : 11); shots.push({ v, e: h.eye(from.pos, rage ? 0.3 : 0.24, { life: 5 }) }); } g.audio.whoosh?.(); } } for (const o of [...shots]) { o.e.pos.addScaledVector(o.v, dt); const f = g.focus, q = Math.hypot(o.e.pos.x - f.x, o.e.pos.z - f.z), y = o.e.pos.y - f.y; if (q < 0.55 && y > -0.2 && y < 2) { g.sb.hurt(11, o.e.pos); o.e.life = 0; } if (o.e.life <= 0 || o.e.pos.y < B.y - 1) { o.e.life = 0; shots.splice(shots.indexOf(o), 1); } } if (!g.sb.guns.inv.ammo.smg && !g.sb.guns.inv.mag.smg) g.sb.guns.inv.ammo.smg = 120; return rage && big.hp <= 0; });
       h.onEye = null; s.goal(null); for (const o of shots) o.e.life = 0; await s.wait(2.5); s.boss = null; const host = h.figure('p1', V(g.focus.x, B.y, g.focus.z - 4), s.double({ scripted: true, keep: true, life: 1e6, h: 1, solid: 0.7 })); await s.wait(1.6); s.face = host; const a = await s.say(H, '“If you shut all of them, who’s going to see you home?”', ['I know the way.', 'Come with me.']); await s.lines(H, a ? '“…Nobody has ever said that. I don’t think I fit.”' : '“That’s what he said. Then he sat down on a bench to rest.”', '“Go and ask him what’s under the hat.”'); s.st.flags.kind = !!a; s.close(); s.pin = null; await s.black(() => { g.sb.body.clear(); gone(s); s.place('room'); h.sit(); });
     }),
   ] },
+  ...TICKETS,
   { title: 'Come Down', about: 'The last thing in the bag.', money: 5, hour: 6.6, clouds: 0.35, fog: 0.3, at: 'room', steps: [
     go(null, async (s) => {
-      s.quiet = true; await s.meet('Go to the park'); await s.say(M, '“You came. It’s early. You never come early.”', ['Take off the hat.']); await s.lines(M, '“…”', '“I sold you one tab. Only ever one. I’ve been selling you the same one every night since I took it.”'); const w = s.mirrow; await s.black(() => { w.gone = true; w.show = false; const p = s.person('p1', w.pos.x, w.pos.z, w.yaw, s.double({ dye: w.dye.clone() })); s.face = p; s.old = p; });
+      s.quiet = true; await s.meet('Go to the park'); await s.say(M, '“You came. It’s morning. It hasn’t been morning in years.”', ['Take off the hat.']); await s.lines(M, 'He puts a hand up to it. There are no pins left.', '“I sold you one tab. Only ever one. I’ve been selling you the same one every night since I took it.”'); const w = s.mirrow; await s.black(() => { w.gone = true; w.show = false; const p = s.person('p1', w.pos.x, w.pos.z, w.yaw, s.double({ dye: w.dye.clone() })); s.face = p; s.old = p; });
       await s.say('You, a long time from now', 'The hat comes off. The face is yours, with a great many more nights on it.'); await s.lines('You, a long time from now', '“I sat down here to wait for it to wear off. That’s all. I only sat down.”', '“If I sell it to you, and you go home, and you’re all right, then one of us got home. That was the whole idea.”', '“I’m so tired. Somebody ought to have the hat.”');
       const a = await s.say('You, a long time from now', '“So. Which is it?”', ['Take him home', 'Take the hat']); s.st.flags.robe = !!a; if (a) await s.say('You, a long time from now', '“It’s warmer than it looks. Don’t raise the price.”'); else await s.say('You, a long time from now', '“Is it far?”  It’s sixty metres. You can see the door from here.'); s.close();
     }),

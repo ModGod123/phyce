@@ -43,7 +43,7 @@ test('standing feet stay planted while the body turns, then step round', () => {
   assert.ok(most < 0.06, `foot jumped ${most}`); assert.ok(moving > 5 && moving < 140, `foot slid for ${moving} frames`);
 });
 import { GORE_PRESETS, GORE_RANGES, goreDefaults, PARTS } from '../src/play/gore.js';
-import { SHELVES } from '../src/story/story.js';
+import { SHELVES, Story } from '../src/story/story.js';
 import { CHAPTERS } from '../src/story/chapters.js';
 
 test('every gore preset stays inside its sliders', () => {
@@ -53,4 +53,5 @@ test('every gore preset stays inside its sliders', () => {
 test('the shop sells every substance once, plus the antidote', () => {
   const all = SHELVES.flatMap(([, ids]) => ids); assert.equal(new Set(all).size, all.length); for (const id of all) assert.ok(ITEMS[id], id); for (const id of Object.keys(SUBSTANCES)) if (ORDER.includes(id)) assert.ok(all.includes(id), 'missing ' + id); assert.ok(all.includes('naloxone'));
 });
-test('chapters are complete', () => { assert.equal(CHAPTERS.length, 8); for (const c of CHAPTERS) { assert.ok(c.title && c.about && c.steps.length); for (const s of c.steps) assert.equal(typeof s.run, 'function'); } });
+test('chapters are complete', () => { assert.equal(CHAPTERS.length, 18); assert.equal(CHAPTERS.at(-1).title, 'Come Down'); for (const c of CHAPTERS) { assert.ok(c.title && c.about && c.steps.length); for (const s of c.steps) assert.equal(typeof s.run, 'function'); } });
+test('older story saves keep their place', () => { const up = (ch, s, top, flags = {}) => { const u = Story.upgrade({ v: 1, ch, s, top, inv: {}, flags }); return [u.v, u.ch, u.s, u.top]; }; assert.deepEqual(up(4, 1, 5), [2, 4, 1, 5]); assert.deepEqual(up(7, 1, 7), [2, 7, 0, 7]); assert.deepEqual(up(8, 0, 7, { done: true }), [2, 18, 0, 17]); assert.equal(CHAPTERS[7].title, 'Eight Tickets'); });
