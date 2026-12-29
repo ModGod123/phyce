@@ -3,7 +3,8 @@ import { DamageSystem, Lattice, CRASH_PRESETS, CRASH_RANGES, crashDefaults } fro
 import { createPhysics, Drive, STEP, CarBodies } from '../src/play/physics.js';
 import { Ragdolls } from '../src/play/ragdoll.js';
 import { carGeometry, PART, partGeometry } from '../src/play/carmesh.js';
-import { CARS } from '../src/play/carspecs.js';
+import { CARS, CAR_IDS, SHOWROOM, KERBSIDE, trafficPick } from '../src/play/carspecs.js';
+import { read } from '../src/ui/feed.js';
 import { grade, total } from '../src/play/roll.js';
 import { grade as gradeBong, total as totalBong, harsh } from '../src/play/bong.js';
 import { Body, cleanInv, invDefaults, stow, subDefaults, SUBSTANCES, ITEMS, ORDER, HOT, itemGeometry } from '../src/play/items.js';
@@ -69,3 +70,9 @@ test('wounds land where the shot did: limps, dropped guns, crawling, and nothing
 });
 test('a bong packed with care beats a rushed one, and harsh hits are known', () => { const good = { water: 0.65, ice: 3, turns: 7, loaded: 0.85, taps: 3, smoke: 0.8, cleared: 1, held: 3 }, bad = { water: 0.1, ice: 0, turns: 1, loaded: 0.2, taps: 9, smoke: 1.2, cleared: 0.4, held: 7 }; assert.ok(totalBong(gradeBong(good)) > 0.95 && totalBong(gradeBong(bad)) < 0.4); assert.ok(harsh(good) < 0.7 && harsh(bad) >= 1); });
 test('an opened carton survives a save, and nonsense does not', () => { const inv = (open) => cleanInv({ have: { lomein: 2, joint: 1 }, open }).open; assert.deepEqual(inv({ lomein: 3 }), { lomein: 3 }); assert.deepEqual(inv({ lomein: 99, joint: 2, nope: 4 }), { lomein: 5 }); assert.deepEqual(inv('x'), {}); });
+test('hyper cars never turn up in traffic, at the kerb or in the garage', () => {
+  const hyper = CAR_IDS.filter((k) => CARS[k].hypercar); assert.equal(hyper.length, 6); let i = 0; const seen = new Set(KERBSIDE); for (let k = 0; k < 4000; k++) seen.add(trafficPick(() => (i = (i + 0.61803) % 1))); for (const k of hyper) assert.ok(!seen.has(k) && !SHOWROOM.includes(k), k);
+});
+test('event messages sort themselves by what they say', () => {
+  assert.deepEqual(read('+$40 for the delivery'), { kind: 'cash', n: 40, sub: 'For the delivery' }); assert.equal(read('The police let you go').kind, 'law'); assert.equal(read('“Nice shoes. Mine now.”').head, '“Nice shoes. Mine now.”'); assert.deepEqual(read('Door locked. Try the back.'), { kind: 'note', head: 'Door locked', sub: 'Try the back.' });
+});

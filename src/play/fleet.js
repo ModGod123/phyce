@@ -18,7 +18,7 @@ export class Fleet {
       const m = new THREE.InstancedMesh(g, mat, n); m.frustumCulled = false; m.castShadow = cast; m.receiveShadow = true; m.count = 0; m.customDepthMaterial = depth; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.tint = mat === carMat ? tint : null; m.st = st; m.dm = dm; m.dr = dr; m.gb = mat === carMat ? null : gb; this.group.add(m); return m;
     };
     for (const id of CAR_IDS) { const hi = carGeometry(CARS[id], 0); this.bodyGeo[id] = hi.body; const lo = carGeometry(CARS[id], 1); this.pools[id] = { hi: inst(hi.body, carMat, 60, true), hiG: inst(hi.glass, glassMat, 60, false), lo: inst(lo.body, carMat, 70, true), far: inst(carGeometry(CARS[id], 2).body, carMat, 150, false) }; }
-    this.wheels = [0, 1, 2, 3, 4, 5].map((k) => { const w = inst(wheelGeometry(k), carMat, 90, true); w.lo = inst(wheelGeometry(k, 1), carMat, 260, true); return w; });
+    this.wheels = [0, 1, 2, 3, 4, 5, 6].map((k) => { const w = inst(wheelGeometry(k), carMat, 90, true); w.lo = inst(wheelGeometry(k, 1), carMat, 260, true); return w; });
     for (const p of parked) this.add(R.pick(KERBSIDE), p.x, p.y, p.z, p.ry + (R() - 0.5) * 0.04, 'parked');
     for (let k = 0; k < traffic; k++) { const c = this.add(trafficPick(R), 0, 0, 0, 0, 'traffic'); this.spawnTraffic(c, null); }
   }

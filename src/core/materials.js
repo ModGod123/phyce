@@ -110,7 +110,7 @@ vec3 crash(vec3 p, vec3 n){ vDmg = 0.; vBurn = aDoor.z; int id = int(aPart.x + .
   vDmg = length(d); q += d + n * (vnoise(p * 7.) + .6 * vnoise(p * 17.) + .3 * vnoise(p * 41.) - .95) * min(vDmg, .42) * .36 * uCrease; return q; }
 `;
 const PROP_VERT = 'attribute vec3 aCol; attribute vec4 aMat; varying vec3 vCol; varying vec4 vMat; varying vec2 vMUv;\n#ifdef HAS_TINT\nattribute vec3 aTint; attribute vec4 aState; varying vec3 vTint; varying vec4 vState;\n#endif';
-const PROP_BEGIN = 'vCol = aCol; vMat = aMat; vMUv = uv;\n#ifdef HAS_TINT\nvTint = aTint; vState = aState; transformed = crash(transformed, normal);\n#endif';
+const PROP_BEGIN = 'vCol = aCol;\n#ifdef USE_INSTANCING_COLOR\nvCol *= instanceColor;\n#endif\n vMat = aMat; vMUv = uv;\n#ifdef HAS_TINT\nvTint = aTint; vState = aState; transformed = crash(transformed, normal);\n#endif';
 const PROP_FHEAD = 'varying vec3 vCol; varying vec4 vMat; varying vec2 vMUv;\n#ifdef HAS_TINT\nvarying vec3 vTint; varying vec4 vState; varying float vDmg, vBurn;\n#endif\n' + SAMPLE;
 const PROP_FRAG = /* glsl */`
 { float ly = floor(vMat.x + .5); vec3 tc; vec2 tn; float tr, ta; layerAt(min(ly, 11.), vMUv * .25, tc, tn, tr, ta);
