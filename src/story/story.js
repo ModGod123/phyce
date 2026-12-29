@@ -6,6 +6,7 @@ import { groundAt } from '../play/combat.js';
 import { ROOM, BETWEEN, DOOR, lap } from './places.js';
 import { CHAPTERS } from './chapters.js';
 import { TICKETS } from './tickets.js';
+import { ERRANDS } from './errands.js';
 import { Geo } from '../core/geo.js';
 import { looseMaterial } from '../core/materials.js';
 
@@ -22,12 +23,13 @@ export class Story {
   get chapter() { return CHAPTERS[this.st?.ch]; }
 
   // ── Starting, stopping, saving
-  begin(ch = 0) { const top = Math.max(ch, this.g.saves.story?.top || 0), C = CHAPTERS[ch]; this.open({ v: 2, ch, s: 0, top, money: C.money || 0, inv: { ...invDefaults(), ...this.pack(C.kit) }, flags: ch > 1 ? { shop: true, pockets: true } : {} }); }
-  /** Saves from before the eight tickets existed: the finale moved, and everything up to it still counts. */
-  static upgrade(s) { if (s?.v !== 1) return s; const n = TICKETS.length, end = s.ch >= 8 || s.flags?.done; return { ...s, v: 2, ch: end ? 8 + n : s.ch, s: s.ch === 7 ? 0 : s.s, top: end ? 7 + n : s.top }; }
+  begin(ch = 0) { const top = Math.max(ch, this.g.saves.story?.top || 0), C = CHAPTERS[ch]; this.open({ v: 3, ch, s: 0, top, money: C.money || 0, inv: { ...invDefaults(), ...this.pack(C.kit) }, flags: ch > 1 ? { shop: true, pockets: true } : {} }); }
+  /** Older saves. Version 1 had no tickets and version 2 no errands: later chapters moved along, and everything already finished still counts. */
+  static upgrade(s) { s = Story.upgrade1(s); if (s?.v !== 2) return s; const n = ERRANDS.length, on = (c) => (c >= 6 ? c + n : c); return { ...s, v: 3, ch: on(s.ch), top: on(s.top || 0) }; }
+  static upgrade1(s) { if (s?.v !== 1) return s; const n = TICKETS.length, end = s.ch >= 8 || s.flags?.done; return { ...s, v: 2, ch: end ? 8 + n : s.ch, s: s.ch === 7 ? 0 : s.s, top: end ? 7 + n : s.top }; }
   resume() { const s = this.g.saves.story; if (s) this.open(s); else this.begin(0); }
   pack(kit = []) { const v = invDefaults(); for (const [id, n] of kit) { const i = v.cells.indexOf(null), d = ITEMS[id]; v.cells[i] = id; v.have[id] = n; if (d.cls === 'gun') { v.have[id] = 1; v.mag[id] = d.mag; v.ammo[id] = d.mag * n; } } return v; }
-  open(st) { const g = this.g; g.leaveCar(true); g.trip.effects = cleanEffects({}); g.trip.presetId = 'custom'; g.trip.presetName = 'Clear sight'; g.trip.edited = false; g.trip.dose = 1; g.trip.normalVision(); for (const l of Object.values(g.trip.live)) l.i = 0; g.trip.changed('preset'); g.view = 'first'; g.started = true; this.on = true; this.st = { v: 2, ch: 0, s: 0, top: 0, money: 0, flags: {}, ...structuredClone(st) }; delete this.st.date; this.cp = structuredClone(this.st); g.sb.reset(); this.again(); }
+  open(st) { const g = this.g; g.leaveCar(true); g.trip.effects = cleanEffects({}); g.trip.presetId = 'custom'; g.trip.presetName = 'Clear sight'; g.trip.edited = false; g.trip.dose = 1; g.trip.normalVision(); for (const l of Object.values(g.trip.live)) l.i = 0; g.trip.changed('preset'); g.view = 'first'; g.started = true; this.on = true; this.st = { v: 3, ch: 0, s: 0, top: 0, money: 0, flags: {}, ...structuredClone(st) }; delete this.st.date; this.cp = structuredClone(this.st); g.sb.reset(); this.again(); }
   /** Back to the start of the current step. */
   again() { const g = this.g; this.halt(); this.st = structuredClone(this.cp); g.sb.peace(); g.sb.fires = []; g.sb.body.clear(); g.sb.hp = 100; g.sb.guns.inv = cleanInv(structuredClone(this.st.inv)); g.sb.guns.away = false; g.sb.guns.fresh(); g.home.haze = 0; g.home.clear(); this.cast(); g.setMode('play'); this.go(true); }
   keep() { this.cp = structuredClone({ ...this.st, inv: this.g.sb.guns.inv }); this.g.saves.story = { ...structuredClone(this.cp), date: Date.now() }; return this.g.writeSaves(); }

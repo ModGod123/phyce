@@ -1,6 +1,7 @@
 import { V, M, H, J, YOU, IN, far, door, go, couch, gone, walls, clear, ROOM, BETWEEN, DOOR, SPOT, THREE, Geo, L, groundAt } from './bits.js';
 import { looseMaterial } from '../core/materials.js';
 import { TICKETS } from './tickets.js';
+import { ERRANDS } from './errands.js';
 
 export const CHAPTERS = [
   { title: 'First Tab', about: 'A man in the park sells one thing.', money: 5, hour: 18.35, clouds: 0.45, at: [38, 22, 1.2], steps: [
@@ -97,6 +98,7 @@ export const CHAPTERS = [
     }),
     go([240, 160, 0], async (s) => { s.quiet = true; await s.meet('Go back to Mirrow'); const a = await s.say(M, '“You did that for nothing.”', ['Someone had to.', 'You gave me the naloxone.']); await s.lines(M, a ? '“That’s never been for sale. I only wish somebody had told me so on the night I needed one.”' : '“That’s what I said. The first time.”', '“He won’t like it. He was hoping you’d be alone.”'); s.close(); }),
   ] },
+  ...ERRANDS,
   { title: 'The Choir', about: 'Sing back.', money: 40, kit: [['pistol', 8], ['smg', 10], ['machete', 1]], hour: 23.4, clouds: 0.8, fog: 0.35, at: [6, 64, -1.5], steps: [
     go(null, async (s) => { s.mirrow.ghost = 0.5; await s.meet('See Mirrow'); await s.lines(M, '“Don’t mind this. I’m wearing thin. Somebody’s at the other end of the thread.”', '“This is the last thing in the bag I’m afraid of. It takes fifteen minutes and it isn’t yours to spend. Smoke it sitting down.”', '“There’s a choir in there. It’s only one voice, but it has all the seats. Shut every eye, small ones first.”'); s.gift('dmt', 2); s.need('smg'); s.g.sb.guns.inv.ammo.smg = 420; s.mirrow.ghost = 0; s.close(); }),
     go('room', async (s) => { s.need('dmt', 1); if (!IN(s)) { s.goal('Go home', door); await s.until(() => IN(s)); } s.locked = 'Not this time.'; await couch(s, 'Sit on the couch'); s.goal('Smoke the DMT'); await s.until(() => { if (!s.g.sb.guns.inv.have.dmt && !s.g.sb.guns.stick && !s.took.includes('dmt')) s.gift('dmt', 1); return s.took.includes('dmt'); }); s.goal(null); s.pin = 'dmt'; walls(s, 20, 9); await s.whisper('The ceiling unfolds. It was only ever folded.', 5); await s.black(() => s.place('between')); }),

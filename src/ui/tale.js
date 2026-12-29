@@ -6,7 +6,7 @@ import { CHAPTERS } from '../story/chapters.js';
 import { pictures } from './dock.js';
 import { DOOR, ROOM, SPOT } from '../story/places.js';
 
-const TONE = { Mirrow: '#c9a0ff', 'The Host': '#ff7fb0', Juno: '#6fe0d2', 'Madame Violet': '#b88aff', 'The Broker': '#ffb84a', 'The Landlord': '#ff9a7a', 'You, in the other coat': '#ffc629', You: '#f8f1fc' }, NTH = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen'], P = new THREE.Vector3();
+const TONE = { Mirrow: '#c9a0ff', 'The Host': '#ff7fb0', Juno: '#6fe0d2', 'Madame Violet': '#b88aff', 'The Broker': '#ffb84a', 'The Landlord': '#ff9a7a', 'The Surveyor': '#7fd4ff', 'You, in the other coat': '#ffc629', You: '#f8f1fc' }, NTH = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four'], P = new THREE.Vector3();
 
 /** Everything Story Mode puts on screen: the goal, the marker, what people say, the shop and the chapter titles. */
 export class Tale {
@@ -22,7 +22,7 @@ export class Tale {
   speech(t) {
     const p = h('p', { 'aria-label': t.text }), done = (n) => { this.g.audio.click(1); t.done(n); }; let i = 0, tick = 0; const total = [...t.text], full = () => { clearInterval(tick); tick = 0; p.textContent = t.text; }, opts = t.choices ? h('div', { class: 'opts', onkeydown: (e) => this.ui.arrows(e) }, t.choices.map((c, n) => h('button', { onclick: (e) => { e.stopPropagation(); done(n); } }, h('kbd', {}, n + 1), c))) : h('button', { class: 'on', onclick: (e) => { e.stopPropagation(); tick ? full() : done(0); } }, 'Continue');
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) p.textContent = t.text; else tick = setInterval(() => { if (!p.isConnected && i) { clearInterval(tick); return; } i += 2; p.textContent = total.slice(0, i).join(''); if (i >= total.length) full(); }, 26); this.pick = (n) => { if (t.choices && n < t.choices.length) done(n); }; this.skip = () => { if (tick) full(); else if (!t.choices) done(0); };
-    return h('section', { class: 'talk' + (t.who === 'The Host' ? ' host' : t.who === 'The Broker' ? ' vast' : ''), 'aria-label': t.who, onclick: () => { if (tick) full(); else if (!t.choices) done(0); } }, h('div', {}, h('b', { style: { color: TONE[t.who] || 'var(--text)' } }, t.who), p, opts));
+    return h('section', { class: 'talk' + (t.who === 'The Host' ? ' host' : ['The Broker', 'The Surveyor'].includes(t.who) ? ' vast' : ''), 'aria-label': t.who, onclick: () => { if (tick) full(); else if (!t.choices) done(0); } }, h('div', {}, h('b', { style: { color: TONE[t.who] || 'var(--text)' } }, t.who), p, opts));
   }
   shop() {
     const s = this.s, g = this.g, pic = pictures(g.renderer), cash = h('b', { class: 'cash' }, '$' + s.money), own = (id) => { const v = g.sb.guns.inv, n = v.have[id]; return !n ? `$${PRICE}` : ITEMS[id].cls === 'gun' ? `$${PRICE}, you have ${v.ammo[id] || 0} rounds` : `$${PRICE}, you have ${n}`; }, close = () => s.shopping?.done(); this.pick = null; this.skip = close;
