@@ -6,7 +6,7 @@ A first-person and third-person city you can walk and drive, with a hallucinatio
 
 ## Play
 
-Unzip `PHYCE-1.9.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-1.9.0.exe` to install it. Windows 10 or 11, 64-bit, with a dedicated graphics card recommended. The game isn't code-signed, so Windows SmartScreen may ask you to confirm: choose **More info**, then **Run anyway**.
+Unzip `PHYCE-1.10.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-1.10.0.exe` to install it. Windows 10 or 11, 64-bit, with a dedicated graphics card recommended. The game isn't code-signed, so Windows SmartScreen may ask you to confirm: choose **More info**, then **Run anyway**.
 
 | Key | Does |
 | --- | --- |
@@ -62,13 +62,17 @@ The red door with the two plant pots, on the east side of the park, is yours in 
 
 Press F at the coffee table, or look down at it from the couch, to roll a joint by hand: pick the bud, grind it, fold a filter, lay the paper, fill it evenly, shape it, tuck, lick, seal, pack and twist. Every step is done with the mouse and every step is graded. A good one burns slowly and evenly; a bad one runs out early.
 
+### The bong
+
+It stands beside the rolling tray. Sit down, look to the right and press F, or walk up to that end of the table. Fill it with water, drop in ice, grind, load and tamp the bowl, set it in the stem, strike the lighter, draw until the glass turns milky, pull the bowl, clear it, hold, and breathe out. Quick clicks at the end blow rings. Too much smoke, too little water or holding too long makes you cough. A party bowl is good for about three hits.
+
 The room is built in `src/story/places.js`. Its three posters are canvases, ready to be swapped for pictures.
 
 ## Sandbox
 
 You start with bare hands. Five wizards stand somewhere in the city; find one, press F, and they hand you free things to smoke or take. In the inventory (I) you drag items between the bag and the nine slots, or out of the window to drop them.
 
-**Shops.** Corner stores (green, S on the map) and liquor stores (red, L) can be walked into. Buy at the counter, take a delivery job, or point a gun at the clerk. Dealers stand by barrel fires in the alleys (yellow dots) with harder things in the coat.
+**Shops.** Corner stores (green, S on the map) and liquor stores (red, L) can be walked into. Buy at the counter, take a delivery job, or point a gun at the clerk. Chinese food places (orange, C) sell lo mein, orange chicken and fried rice in folded paper cartons: hold one, click to open it, then click for each bite. Five bites give back most of your health. Dealers stand by barrel fires in the alleys (yellow dots) with harder things in the coat.
 
 **Money.** Deliveries, robberies and gang fights pay. While study pills are working, everything pays double.
 
@@ -84,7 +88,7 @@ Cars hit you too. A slow one knocks you over, a fast one kills you, and a motorb
 
 Press Tab, then **Dev menu**:
 
-- **Items** gives you any of 64 things. Guns: pistol, revolver, stun gun, SMG, shotgun, sawn-off, assault rifle, battle rifle, machine gun, minigun, sniper rifle, grenade launcher, rocket launcher, hand cannon, machine pistol, bullpup, marksman rifle, drum shotgun, crossbow, rail gun, flamethrower. Also a bat, a knife, a machete, grenades and molotovs, everything there is to smoke, sniff or swallow, and naloxone, which reverses an opioid overdose. Opioids add up: take too many and you stop breathing.
+- **Items** gives you any of 67 things. Guns: pistol, revolver, stun gun, SMG, shotgun, sawn-off, assault rifle, battle rifle, machine gun, minigun, sniper rifle, grenade launcher, rocket launcher, hand cannon, machine pistol, bullpup, marksman rifle, drum shotgun, crossbow, rail gun, flamethrower. Also a bat, a knife, a machete, grenades and molotovs, everything there is to smoke, sniff or swallow, and naloxone, which reverses an opioid overdose. Opioids add up: take too many and you stop breathing.
 - **Cheats** has invincibility, one-hit kills, endless ammo, flying, hover car, endless nitro, speed, jump, gravity, slow motion and more.
 - **Go to** takes you to any landmark.
 - **Gun feel** scales recoil, kick, spread, sway and how fast the view settles, and fits parts to your guns.

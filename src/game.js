@@ -19,9 +19,10 @@ import { GameAudio } from './audio/audio.js';
 import { Sandbox } from './play/sandbox.js';
 import { cleanInv, invDefaults } from './play/items.js';
 import { buildPlaces, Home, lap } from './story/places.js';
-import { buildStores } from './world/stores.js';
+import { buildStores, SHOP_NAMES } from './world/stores.js';
 import { Trade } from './play/trade.js';
 import { RollTable } from './play/roll.js';
+import { BongTable, BONG } from './play/bong.js';
 import { Story } from './story/story.js';
 import { Forest } from './story/forest.js';
 import { findRoute } from './world/route.js';
@@ -46,13 +47,15 @@ export class Game {
     await wait('Parking the cars', 0.58); this.fleet = new Fleet({ carMat: carMaterial(), glassMat: glassMaterial(), depth: carDepth() }, this.city.parked, { traffic: 46 }); this.scene.add(this.fleet.group); this.bodies = new CarBodies(this.phys, this.fleet);
     await wait('Waking the neighbours', 0.68); this.cast = await loadCast(r); this.people = new People(110, this.cast); this.scene.add(this.people.group); this.fleet.people = this.people; this.fleet.stopped = (c) => this.bodies.drop(c);
     this.sky = new Sky(r, this.scene); this.parts = new Particles(this.scene); this.camera = new THREE.PerspectiveCamera(72, 1, 0.08, 4200); this.camera.rotation.order = 'YXZ'; this.lamp = new THREE.SpotLight('#fff1d6', 0, 75, 0.62, 0.55, 1.4); this.scene.add(this.lamp, this.lamp.target); this.cockpit();
-    this.trip = new TripEngine(U); this.trip.calmFlashes = this.settings.calm; this.pipe = new Pipeline(r, this.trip); this.sb = new Sandbox(this); this.fleet.damage = this.sb.damage; this.forest = new Forest(this); this.home = new Home(this, this.places); this.story = new Story(this); this.trade = new Trade(this, this.stores, this.city); this.table = new RollTable(this); this.applyGraphics(); this.resize(); addEventListener('resize', () => this.resize()); this.bindInput();
+    this.trip = new TripEngine(U); this.trip.calmFlashes = this.settings.calm; this.pipe = new Pipeline(r, this.trip); this.sb = new Sandbox(this); this.fleet.damage = this.sb.damage; this.forest = new Forest(this); this.home = new Home(this, this.places); this.story = new Story(this); this.trade = new Trade(this, this.stores, this.city); this.table = new RollTable(this); this.bong = new BongTable(this); this.applyGraphics(); this.resize(); addEventListener('resize', () => this.resize()); this.bindInput();
     await wait('Compiling shaders', 0.8); this.audio.cfg = this.settings.audio; this.attract(); this.update(0.016); r.compile(this.scene, this.camera); this.draw(0.016); await wait('Opening your eyes', 1); this.setMode('menu');
   }
   loadProfiles(p) { this.profiles = Array.isArray(p) ? p.filter((x) => x && typeof x.name === 'string' && x.effects).map((x) => ({ id: String(x.id), name: x.name.slice(0, 40), about: String(x.about || '').slice(0, 120), effects: cleanEffects(x.effects) })) : []; }
 
   // ── Settings
   saveSettings() { clearTimeout(this._ss); this._ss = setTimeout(() => store.set('settings', this.settings), 250); }
+  /** Whichever thing on the coffee table is being used. */
+  get desk() { return this.bong.on ? this.bong : this.table; }
   /** Surface textures at 256 to 2048 pixels, rebuilt when the setting changes. */
   textures(q) { if (q === this.texQ) return; this.texQ = q; const t = buildTextures(this.renderer, globalThis.PHYCE_TEX || [256, 512, 1024, 2048][q]); this.tex?.dispose(); this.tex = t; U.uAlb.value = t.albedo; U.uDet.value = t.detail; }
   usePreset(name) { Object.assign(this.settings.gfx, name === 'custom' ? this.settings.custom : GFX[name], { preset: name }); this.applyGraphics(); this.saveSettings(); }
@@ -109,7 +112,7 @@ export class Game {
     this.navT = (this.navT || 0) - dt; if (this.navT > 0 && this.nav?.to === to) return; this.navT = 0.3; const v = this.car?.drive && Math.abs(this.car.drive.speed) > 4 ? this.car.drive.body.linvel() : null, l = v ? Math.hypot(v.x, v.z) : 1; this.nav = { to, route: findRoute(f, to, v && { x: v.x / l, z: v.z / l }) };
   }
   goTo(x, z, y = 0.3) { this.leaveCar(true); this.sb.tumble.stop(); this.phys.stream(x, z); this.walker.teleport(x, y, z); }
-  placeName() { if (this.forest.on) return this.forest.wood().name; if (this.home.at) return { room: 'Home', corner: 'Corner store', liquor: 'Liquor store' }[this.home.at] || 'The Between'; const p = this.focus; return this.nameAt(p.x, p.z); }
+  placeName() { if (this.forest.on) return this.forest.wood().name; if (this.home.at) return { room: 'Home', ...SHOP_NAMES }[this.home.at] || 'The Between'; const p = this.focus; return this.nameAt(p.x, p.z); }
   nameAt(x, z) { const p = { x, z }; if (inPark(p.x, p.z)) return 'Central park'; const d = Math.hypot(p.x / 100, p.z / 100 - 0.5); const side = Math.abs(p.x) > Math.abs(p.z) ? (p.x > 0 ? 'East' : 'West') : p.z > 0 ? 'South' : 'North'; const k = district(Math.round(p.x / 100), Math.round(p.z / 100)); return { downtown: 'Downtown', yards: 'The yards', midtown: `${side} midtown`, rows: `${side} rows`, strip: 'Neon Strip', suburbs: 'Marrow Hills', harbor: 'The harbor', flats: 'Stunt Flats', beach: 'The Boardwalk', farm: 'Sallow Farms', airfield: 'The airfield' }[k]; }
   async writeSaves() { return store.set('saves', this.saves); }
   async autosave() { if (!this.started) return; if (this.story.on) return this.story.save(); if (this.forest.on) return; this.saves.auto = this.snapshot('Autosave'); return this.writeSaves(); }
@@ -131,7 +134,7 @@ export class Game {
   get focus() { return this.car ? this.car.pos : this.walker.pos; }
   clearSpot(c) { for (const o of [...this.fleet.cars]) if (o !== c && o.pos.distanceTo(c.pos) < 5.4) { this.bodies.drop(o); if (o.mode === 'traffic') this.fleet.spawnTraffic(o, c.pos); else this.fleet.remove(o); } }
   prompt() {
-    if (this.car || this.sb.tumble.on) return null; if (this.forest.on) return this.story.on ? this.story.prompt(this.walker.pos) : this.forest.prompt(); const p = this.walker.pos, own = (this.story.on && this.story.prompt(p)) || this.home.prompt(p) || this.table.prompt(p) || this.trade.prompt(p); if (own) return own; for (const i of this.city.interact) if (Math.hypot(p.x - i.x, p.z - i.z) < i.r && Math.abs(p.y - i.y) < 2) return { text: i.label, go: i.go || (() => this.fade(() => { this.phys.stream(i.to[0], i.to[2]); this.walker.teleport(...i.to); })) };
+    if (this.car || this.sb.tumble.on) return null; if (this.forest.on) return this.story.on ? this.story.prompt(this.walker.pos) : this.forest.prompt(); const p = this.walker.pos, own = (this.story.on && this.story.prompt(p)) || this.home.prompt(p) || (p.x < BONG.x + 0.22 ? this.bong : this.table).prompt(p) || this.trade.prompt(p); if (own) return own; for (const i of this.city.interact) if (Math.hypot(p.x - i.x, p.z - i.z) < i.r && Math.abs(p.y - i.y) < 2) return { text: i.label, go: i.go || (() => this.fade(() => { this.phys.stream(i.to[0], i.to[2]); this.walker.teleport(...i.to); })) };
     const w = this.people.wizards.find((o) => o.show && Math.hypot(p.x - o.pos.x, p.z - o.pos.z) < 2.7 && Math.abs(p.y - o.pos.y) < 2); if (w) return { text: w.rest > 0 ? 'Talk to the wizard' : 'Ask the wizard for a gift', go: () => this.sb.wizard(w) };
     const it = this.sb.guns.nearDrop(p); if (it) return { text: `Pick up ${ITEMS[it.id].name.toLowerCase()}${it.n > 1 ? ` (${it.n})` : ''}`, go: () => this.sb.guns.take(it) };
     const c = this.fleet.nearest(p, 3.4, (o) => !o.dmg?.dead && (o.mode !== 'traffic' || o.speed < 1.5)), taken = c?.crew?.some((q) => q.hp > 0), chat = this.sb.nerve.prompt(p); if (chat && (!c || chat.text !== 'Talk' || this.sb.nerve.near(p).pos.distanceTo(p) < 1.7)) return chat; return c ? { text: taken ? `Take the ${c.spec.name}` : `Drive the ${c.spec.name}`, go: () => this.enterCar(c) } : null;
@@ -179,7 +182,7 @@ export class Game {
       while (this.acc >= STEP) { this.acc -= STEP; if (c) { c.from.p.copy(c.to.p); c.from.q.copy(c.to.q); c.drive.wet = U.uWet.value; c.drive.step(STEP, inp); } else if (this.mover) this.mover.step(STEP, inp, this.yaw); else if (flying) W.fly(STEP, inp, this.fwd, right); else if (!this.home.seat && !this.sb.tumble.on) W.step(STEP, inp, this.yaw); this.sb.step(STEP); inp.jump = false; this.phys.world.step(); if (c) { const t = c.drive.body.translation(), q = c.drive.body.rotation(); c.to.p.set(t.x, t.y, t.z); c.to.q.set(q.x, q.y, q.z, q.w); } }
       const k = this.acc / STEP; if (c) this.carVisuals(c, k, dt); else { const w = this.walker; if (!this.sb.tumble.on) (this.feet ||= V()).lerpVectors(w.prev, w.pos, k); } this.navigate(dt); this.bodies.sync(c?.drive, dt); if (c && c.to.p.y < -6) { c.drive.body.setTranslation({ x: 45, y: 0.6, z: 0 }, true); c.drive.body.setLinvel({ x: 0, y: 0, z: 0 }, true); }
     }
-    this.playerBody(dt); if (menu) this.menuCamera(dt); else this.cameraUpdate(dt); if (!menu && !paused) this.sway(feel); if (!paused) this.sb.update(dt, act); this.home.update(menu ? 0 : dt); this.trade.update(menu ? 0 : dt); this.table.update(paused || menu ? 0 : dt); if (!menu && !paused) { this.forest.update(dt); this.story.update(dt); } this.seats(dt); FILL.value = 0.03 + 0.12 * (1 - U.uNight.value); U.uFocus.value.copy(menu ? this.camera.position : this.car ? this.car.pos : this.feet || f); if (menu) U.uFocus.value.y = 0; U.uSafe.value = this.car ? 4.2 : menu ? 3 : 2.2;
+    this.playerBody(dt); if (menu) this.menuCamera(dt); else this.cameraUpdate(dt); if (!menu && !paused) this.sway(feel); if (!paused) this.sb.update(dt, act); this.home.update(menu ? 0 : dt); this.trade.update(menu ? 0 : dt); this.table.update(paused || menu ? 0 : dt); this.bong.update(paused || menu ? 0 : dt); if (!menu && !paused) { this.forest.update(dt); this.story.update(dt); } this.seats(dt); FILL.value = 0.03 + 0.12 * (1 - U.uNight.value); U.uFocus.value.copy(menu ? this.camera.position : this.car ? this.car.pos : this.feet || f); if (menu) U.uFocus.value.y = 0; U.uSafe.value = this.car ? 4.2 : menu ? 3 : 2.2;
     this.sky.update(dt || 0.0001, this.env, U.uFocus.value); this.home.light(); this.lampUpdate(); this.inside = this.sheltered(); this.parts.update(dt * slow, this.camera, this.sky.cur.rain, this.sky, this.inside, this.pipe.H); this.soundUpdate(dt); if (!paused && !menu) { this.tAuto = (this.tAuto || 0) + dt; if (this.tAuto > 90 && this.mode === 'play') { this.tAuto = 0; this.autosave(); } }
   }
   autoWeather(dt) { this.wT = (this.wT ?? 150) - dt; if (this.wT > 0) return; this.wT = 120 + Math.random() * 200; const k = Object.keys(WEATHERS)[Math.floor(Math.random() * 6)]; this.setWeather(k); }

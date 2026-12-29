@@ -5,6 +5,7 @@ import { Ragdolls } from '../src/play/ragdoll.js';
 import { carGeometry, PART, partGeometry } from '../src/play/carmesh.js';
 import { CARS } from '../src/play/carspecs.js';
 import { grade, total } from '../src/play/roll.js';
+import { grade as gradeBong, total as totalBong, harsh } from '../src/play/bong.js';
 import { Body, cleanInv, invDefaults, stow, subDefaults, SUBSTANCES, ITEMS, ORDER, HOT, itemGeometry } from '../src/play/items.js';
 import { gunParts } from '../src/play/gunmesh.js';
 import { pose, PLAIN, bend, pace } from '../src/world/anim.js';
@@ -66,3 +67,5 @@ test('wounds land where the shot did: limps, dropped guns, crawling, and nothing
   for (let i = 0; i < 40; i++) { const c = make({ mind: { out: true, weapon: 'smg' } }); X.hit(c, at('armR'), dir, 34); if (c.rag) R.stop(c); } assert.ok(dropped.length > 12 && dropped.length < 40, String(dropped.length)); sb.cfg.react = 0; const d = make(); X.hit(d, at('legL'), dir, 34); assert.equal(d.inj, undefined);
   const drop = (tone) => { const p = make(); const r = sb.knock(p, new THREE.Vector3(), 2, tone); p.clutch = { at: 'gut', t: 9 }; for (let i = 0; i < 48; i++) { p0.world.step(); if (i % 2) R.update(1 / 60); } const y = r.bodies[0].translation().y; for (let i = 0; i < 900; i++) { p0.world.step(); if (i % 2) R.update(1 / 60); } assert.ok(r.bodies.every((q) => { const t = q.translation(); return Number.isFinite(t.x + t.y + t.z) && t.y > -0.2 && Math.hypot(t.x, t.z) < 4; })); R.stop(p); return y; }; const mean = (t) => [1, 2, 3, 4, 5, 6].reduce((a) => a + drop(t) / 6, 0), limp = mean(0), tense = mean(0.8); assert.ok(tense > limp + 0.05, `muscle slows the fall: ${limp} ${tense}`);
 });
+test('a bong packed with care beats a rushed one, and harsh hits are known', () => { const good = { water: 0.65, ice: 3, turns: 7, loaded: 0.85, taps: 3, smoke: 0.8, cleared: 1, held: 3 }, bad = { water: 0.1, ice: 0, turns: 1, loaded: 0.2, taps: 9, smoke: 1.2, cleared: 0.4, held: 7 }; assert.ok(totalBong(gradeBong(good)) > 0.95 && totalBong(gradeBong(bad)) < 0.4); assert.ok(harsh(good) < 0.7 && harsh(bad) >= 1); });
+test('an opened carton survives a save, and nonsense does not', () => { const inv = (open) => cleanInv({ have: { lomein: 2, joint: 1 }, open }).open; assert.deepEqual(inv({ lomein: 3 }), { lomein: 3 }); assert.deepEqual(inv({ lomein: 99, joint: 2, nope: 4 }), { lomein: 5 }); assert.deepEqual(inv('x'), {}); });
