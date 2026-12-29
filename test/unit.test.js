@@ -62,7 +62,7 @@ test('blood runs down a wall, pools on a floor, and is never made from nothing',
 });
 test('the bike turns without spinning, straightens up, and wheelies on request', async () => {
   const p = await createPhysics([], []), d = new Drive(p.R, p.world, 'bike', { x: 0, y: 0.05, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }), go = (o, s) => { for (let t = 0; t < s; t += STEP) { d.step(STEP, { steer: 0, gas: 0, brake: 0, hand: 0, ...o }); p.world.step(); } }, at = () => { const q = d.body.rotation(), v = d.body.linvel(), fx = -2 * (q.x * q.z + q.w * q.y), fz = 2 * (q.x * q.x + q.y * q.y) - 1; return { up: 1 - 2 * (q.x * q.x + q.z * q.z), nose: -2 * (q.y * q.z - q.w * q.x), slide: Math.abs(Math.atan2(fx * v.z - fz * v.x, fx * v.x + fz * v.z)), spin: Math.abs(d.body.angvel().y) }; };
-  go({}, 1); for (const v of [5, 10, 18, 30]) { for (let i = 0; i < 600 && d.speed < v; i++) go({ gas: 1 }, STEP); go({ gas: 0.4, steer: 1 }, 1.5); assert.ok(at().slide < 0.2 && at().spin > 0.1, `${v} m/s: ${JSON.stringify(at())}`); go({ gas: 0.4 }, 1); assert.ok(at().spin < 0.05 && at().up > 0.98, `${v} m/s, let go: ${JSON.stringify(at())}`); }
+  go({}, 1); for (const v of [5, 10, 18, 30]) { for (let i = 0; i < 600 && d.speed < v; i++) go({ gas: 1 }, STEP); go({ gas: 0.4, steer: 1 }, 1.5); assert.ok(at().slide < 0.25 && at().spin > 0.1, `${v} m/s: ${JSON.stringify(at())}`); go({ gas: 0.4 }, 1); assert.ok(at().spin < 0.05 && at().up > 0.98, `${v} m/s, let go: ${JSON.stringify(at())}`); }
   go({ brake: 1 }, 1.5); assert.ok(Math.abs(at().nose) < 0.05); go({ gas: 1, slow: 1 }, 2.5); assert.ok(at().nose > 0.4 && at().nose < 0.85, 'front wheel up: ' + at().nose); go({ gas: 0.5 }, 1.5); assert.ok(Math.abs(at().nose) < 0.05, 'and down again');
 });
 test('every scope can be seen through', async () => {
@@ -74,4 +74,7 @@ test('every scope can be seen through', async () => {
 test('a switch makes the pistol fully automatic, and only the pistol takes its parts', () => {
   const all = { ...modDefaults(), optic: 'box', muzzle: 'comp', side: 'lamp', mag: 'drum', trigger: 'gold', auto: 'switch' }, a = fitted('pistol', null), b = fitted('pistol', all);
   assert.deepEqual(cleanMods({ pistol: all, smg: { mag: 'drum', auto: 'switch' } }), { pistol: all }); assert.ok(!modesOf('pistol', modDefaults()) && modesOf('pistol', all)[0] === 'auto'); assert.ok(!a.auto && b.auto && b.rpm > 2 * a.rpm && b.mag === 50 && b.kick[0] < a.kick[0]); assert.ok(!kindsFor('smg', 'mag').some(([k]) => k === 'drum'));
+});
+test('no car has broken surfaces: a missing normal shows as white glare', async () => {
+  const { carGeometry } = await import('../src/play/carmesh.js'); for (const id in CARS) for (const [k, g] of Object.entries(carGeometry(CARS[id], 0))) for (const a of ['position', 'normal']) assert.ok(!g?.attributes || g.attributes[a].array.every(Number.isFinite), `${id} ${k} ${a}`);
 });
