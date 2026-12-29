@@ -38,6 +38,8 @@ export class Trade {
   get rate() { return this.g.sb.body.feel.pay || 1; }
   earn(n, why, quiet) { n = Math.round(n * this.rate); if (n <= 0) return 0; this.money += n; this.g.audio.chime(); if (!quiet) this.g.emit('toast', `+$${n}${why ? ' ' + why : ''}${this.rate > 1 ? ', doubled' : ''}`); this.g.emit('tale'); return n; }
   spend(n) { if (this.money < n) return false; this.money -= n; this.g.audio.chime(); this.g.emit('tale'); return true; }
+  /** Leaving the sandbox for a story: put its money and its place away first, and never carry a job across. */
+  part(sandbox) { this.job = null; if (sandbox && !this.g.forest.on) this.g.autosave(); }
   reset(cash = START_CASH) { this.cash = cash; this.job = null; this.close(true); for (const p of [...this.clerks, ...this.dealers]) this.back(p); for (const d of this.doors) d.robbed = 0; }
 
   // ── Walking in and out

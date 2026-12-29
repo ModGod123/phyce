@@ -12,7 +12,7 @@
     "dev": "vite",
     "build": "vite build",
     "start": "vite build && electron .",
-    "test": "node --test test/unit.test.js test/sandbox.test.js && vite build && node test/smoke.mjs && node test/story.mjs && node test/deal.mjs",
+    "test": "node --test test/unit.test.js test/sandbox.test.js && vite build && node test/modes.mjs && node test/smoke.mjs && node test/story.mjs && node test/deal.mjs",
     "test:unit": "node --test test/unit.test.js test/sandbox.test.js",
     "dist": "vite build && electron-builder --win zip nsis --x64 --publish never",
     "dist:zip": "vite build && electron-builder --win zip --x64 --publish never"

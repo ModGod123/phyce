@@ -25,10 +25,14 @@ export class Walker {
   constructor({ R, world }, x, y, z) {
     this.world = world; this.R = R; this.body = world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y + 0.9, z)); this.col = world.createCollider(R.ColliderDesc.capsule(0.58, 0.3), this.body);
     this.cc = world.createCharacterController(0.02); this.cc.enableAutostep(0.36, 0.16, true); this.cc.enableSnapToGround(0.35); this.cc.setMaxSlopeClimbAngle(0.95); this.cc.setMinSlopeSlideAngle(1.0); this.cc.setApplyImpulsesToDynamicBodies(true); this.cc.setCharacterMass(80);
-    this.vel = new THREE.Vector3(); this.pos = new THREE.Vector3(x, y, z); this.prev = this.pos.clone(); this.grounded = true; this.coyote = 0; this.stride = 0; this.landed = 0; this.mul = this.leap = this.grav = 1;
+    this.vel = new THREE.Vector3(); this.pos = new THREE.Vector3(x, y, z); this.prev = this.pos.clone(); this.grounded = this.on = true; this.coyote = 0; this.stride = 0; this.landed = 0; this.mul = this.leap = this.grav = 1;
   }
   teleport(x, y, z) { this.pos.set(x, y, z); this.prev.copy(this.pos); this.vel.set(0, 0, 0); this.body.setTranslation({ x, y: y + 0.9, z }, true); this.body.setNextKinematicTranslation({ x, y: y + 0.9, z }); }
-  enable(on) { this.col.setEnabled(on); }
+  enable(on) { if (on !== this.on) this.col.setEnabled((this.on = on)); }
+  /** Room for a standing body at x, y, z? */
+  fits(x, y, z) { const R = this.R; return !this.world.intersectionWithShape({ x, y: y + 0.95, z }, { x: 0, y: 0, z: 0, w: 1 }, new R.Capsule(0.56, 0.32), R.QueryFilterFlags.EXCLUDE_KINEMATIC, undefined, this.col); }
+  /** The nearest spot to x, z where a person can stand, so nobody arrives inside a wall. */
+  clear(x, y, z) { for (let r = 0; r < 24; r += 0.8) for (let i = 0, n = r ? Math.ceil(r * 5) : 1; i < n; i++) { const a = (i / n) * 6.2832, u = x + Math.cos(a) * r, v = z + Math.sin(a) * r; if (this.fits(u, y, v)) return { x: u, y, z: v }; } return { x, y, z }; }
   /** Free flight for the dev menu. */
   fly(dt, inp, dir, right) { const s = (inp.sprint ? 40 : 14) * this.mul, v = this.vel.set(0, 0, 0).addScaledVector(dir, inp.y * s).addScaledVector(right, inp.x * s); v.y += ((inp.up ? 1 : 0) - (inp.slow ? 1 : 0)) * s * 0.7; this.prev.copy(this.pos); this.pos.addScaledVector(v, dt); this.pos.clamp({ x: -900, y: 0, z: -900 }, { x: 900, y: 600, z: 900 }); this.speed = 0; this.grounded = false; this.body.setNextKinematicTranslation({ x: this.pos.x, y: this.pos.y + 0.9, z: this.pos.z }); }
   step(dt, inp, yaw) {

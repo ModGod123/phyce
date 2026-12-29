@@ -30,7 +30,7 @@ export class Dealer extends Story {
   piece(fn, ready = null) { const G = ready || new Craft(); if (!ready) fn(G); const m = new THREE.Mesh(G.build(), this.mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.live.add(m); return m; }
 
   // ── Starting, saving, losing
-  begin(ch = 0) { const old = this.g.saves.dealer, top = Math.max(ch, old?.top || 0), s = cleanDeal({ inv: invDefaults(), top, money: ACTS[ch].money ?? 40 }); s.ch = ch; for (let k = 0; k < ch; k++) ACTS[k].after?.(s); this.open(s); }
+  begin(ch = 0) { const s = cleanDeal({ inv: invDefaults(), done: this.g.saves.dealer?.done, money: ACTS[ch].money ?? 40 }); s.ch = ch; for (let k = 0; k < ch; k++) ACTS[k].after?.(s); this.open(s); }
   resume() { const s = this.g.saves.dealer; if (s) this.open({ ...cleanDeal(s), inv: s.inv }); else this.begin(0); }
   open(st) { this.opening = true; this.placed = false; this.raid = null; this.evT = 300; super.open({ ...cleanDeal(st), inv: st.inv }); }
   /** Being arrested or knocked out costs you some of what was on you. Nothing in the back room is touched. */

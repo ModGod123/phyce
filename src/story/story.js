@@ -5,8 +5,7 @@ import { cleanInv, invDefaults, SUBSTANCES, ITEMS } from '../play/items.js';
 import { groundAt } from '../play/combat.js';
 import { ROOM, BETWEEN, DOOR, lap } from './places.js';
 import { CHAPTERS } from './chapters.js';
-import { TICKETS } from './tickets.js';
-import { ERRANDS } from './errands.js';
+import { progress, opened } from './progress.js';
 import { Geo } from '../core/geo.js';
 import { looseMaterial } from '../core/materials.js';
 
@@ -25,20 +24,22 @@ export class Story {
   get chapter() { return this.book[this.st?.ch]; }
 
   // ── Starting, stopping, saving
-  begin(ch = 0) { const top = Math.max(ch, this.g.saves.story?.top || 0), C = CHAPTERS[ch]; this.open({ v: 3, ch, s: 0, top, money: C.money || 0, inv: { ...invDefaults(), ...this.pack(C.kit) }, flags: ch > 1 ? { shop: true, pockets: true } : {} }); }
+  /** Whether chapter i can be played yet. */
+  can(i) { return opened(this.book, i, this.g.saves[this.slot], this.g.settings.unlock[this.slot]); }
+  begin(ch = 0) { const C = CHAPTERS[ch]; this.open({ v: 4, ch, s: 0, done: this.g.saves.story?.done || {}, money: C.money || 0, inv: { ...invDefaults(), ...this.pack(C.kit) }, flags: ch > 1 ? { shop: true, pockets: true } : {} }); }
   /** Older saves. Version 1 had no tickets and version 2 no errands: later chapters moved along, and everything already finished still counts. */
-  static upgrade(s) { s = Story.upgrade1(s); if (s?.v !== 2) return s; const n = ERRANDS.length, on = (c) => (c >= 6 ? c + n : c); return { ...s, v: 3, ch: on(s.ch), top: on(s.top || 0) }; }
-  static upgrade1(s) { if (s?.v !== 1) return s; const n = TICKETS.length, end = s.ch >= 8 || s.flags?.done; return { ...s, v: 2, ch: end ? 8 + n : s.ch, s: s.ch === 7 ? 0 : s.s, top: end ? 7 + n : s.top }; }
+  static upgrade(s) { s = Story.upgrade1(s); if (s?.v === 2) { const on = (c) => (c >= 6 ? c + 6 : c); s = { ...s, v: 3, ch: on(s.ch), top: on(s.top || 0) }; } return s?.v === 3 ? { ...progress(s, 'story', CHAPTERS), v: 4 } : s; }
+  static upgrade1(s) { if (s?.v !== 1) return s; const n = 10, end = s.ch >= 8 || s.flags?.done; return { ...s, v: 2, ch: end ? 8 + n : s.ch, s: s.ch === 7 ? 0 : s.s, top: end ? 7 + n : s.top }; }
   resume() { const s = this.g.saves.story; if (s) this.open(s); else this.begin(0); }
   pack(kit = []) { const v = invDefaults(); for (const [id, n] of kit) { const i = v.cells.indexOf(null), d = ITEMS[id]; v.cells[i] = id; v.have[id] = n; if (d.cls === 'gun') { v.have[id] = 1; v.mag[id] = d.mag; v.ammo[id] = d.mag * n; } } return v; }
-  open(st) { const g = this.g; if (g.story !== this) { g.story?.stop(); g.story = this; } g.leaveCar(true); g.trip.effects = cleanEffects({}); g.trip.presetId = 'custom'; g.trip.presetName = 'Clear sight'; g.trip.edited = false; g.trip.dose = 1; g.trip.normalVision(); for (const l of Object.values(g.trip.live)) l.i = 0; g.trip.changed('preset'); g.view = 'first'; g.started = true; this.on = true; this.st = { v: 3, ch: 0, s: 0, top: 0, money: 0, flags: {}, ...structuredClone(st) }; delete this.st.date; this.cp = structuredClone(this.st); g.sb.reset(); this.again(); }
+  open(st) { const g = this.g, was = g.story?.on; if (g.story !== this) { g.story?.stop(); g.story = this; } g.trade.part(!was && g.started && g.mode !== 'menu'); g.leaveCar(true); g.trip.effects = cleanEffects({}); g.trip.presetId = 'custom'; g.trip.presetName = 'Clear sight'; g.trip.edited = false; g.trip.dose = 1; g.trip.normalVision(); for (const l of Object.values(g.trip.live)) l.i = 0; g.trip.changed('preset'); g.view = 'first'; g.started = true; this.on = true; this.st = { v: 4, ch: 0, s: 0, done: {}, money: 0, flags: {}, ...structuredClone(st) }; delete this.st.date; this.cp = structuredClone(this.st); g.sb.reset(); this.again(); }
   /** Back to the start of the current step. */
   again() { const g = this.g; this.halt(); this.st = structuredClone(this.cp); g.sb.peace(); g.sb.fires = []; g.sb.body.clear(); g.sb.hp = 100; g.sb.guns.inv = cleanInv(structuredClone(this.st.inv)); g.sb.guns.away = false; g.sb.guns.fresh(); g.home.haze = 0; g.home.clear(); this.cast(); g.setMode('play'); this.go(true); }
   keep() { this.cp = structuredClone({ ...this.st, inv: this.g.sb.guns.inv }); this.g.saves[this.slot] = { ...structuredClone(this.cp), date: Date.now() }; return this.g.writeSaves(); }
   /** Purchases survive leaving; where you are in the chapter is the last step reached. */
   save() { if (!this.on) return; this.cp.money = this.st.money; this.cp.inv = structuredClone(this.g.sb.guns.inv); this.cp.flags = structuredClone(this.st.flags); this.g.saves[this.slot] = { ...structuredClone(this.cp), date: Date.now() }; return this.g.writeSaves(); }
   halt() { this.g.trade?.close(true); this.run++; const w = this.waits; this.waits = []; for (const x of w) x.no(STOP); this.talk = null; this.shopping = null; this.card = null; this.aim = this.target = this.locked = this.pin = this.face = this.quiet = this.clock = this.boss = this.fall = this.oddly = this.real = null; this.undo?.(); this.undo = null; this.uses = []; this.took = []; const g = this.g; g.people.folk = this.folk = []; for (const m of this.props) { g.scene.remove(m); m.geometry.dispose(); } this.props = []; if (this.ride) { if (this.ride !== g.car) g.fleet.remove(this.ride); this.ride = null; } for (const c of this.vans) if (c !== g.car) g.fleet.remove(c); this.vans = []; g.forest.exit(); if (g.mover) { g.mover = null; g.walker.enable(true); } Object.assign(g.home, { lamp: null, odd: null, words: null, onEye: null }); g.home.quiet = false; g.home.eyes = []; g.home.P.hidden.visible = false; g.home.through = null; g.sb.gore.force = null; g.sb.combat.clear('double'); g.emit('tale'); }
-  stop() { this.unlocked = false; if (!this.on) return; this.halt(); this.on = false; const g = this.g; g.home.haze = 0; g.home.clear(); if (g.home.at) g.home.put('street'); g.people.player.kind = 'p1'; g.people.player.dye.set('#5b6672'); for (const w of g.people.wizards) { w.gone = false; w.show = true; w.ghost = 0; g.people.settle(w); } g.emit('tale'); }
+  stop() { this.unlocked = false; if (!this.on) return; this.save(); this.halt(); this.on = false; const g = this.g; g.home.haze = 0; g.home.clear(); if (g.home.at) g.home.put('street'); g.people.player.kind = 'p1'; g.people.player.dye.set('#5b6672'); for (const w of g.people.wizards) { w.gone = false; w.show = true; w.ghost = 0; g.people.settle(w); } g.emit('tale'); }
   cast() { const W = this.g.people.wizards; W.forEach((w, i) => { const here = i === 0 && !this.st.flags.done; w.gone = !here; w.show = here; w.moved = false; w.rest = 0; w.ghost = 0; }); this.park(); const P = this.g.people.player; P.kind = this.st.flags.robe && this.st.flags.done ? 'w1' : 'p1'; P.dye.set(P.kind === 'w1' ? '#7a3fd0' : '#5b6672'); }
   park() { const w = this.mirrow; w.pos.set(PARK.x, groundAt(PARK.x, PARK.z), PARK.z); }
   place(at) {
@@ -50,7 +51,7 @@ export class Story {
   }
   dress(C) { const g = this.g; g.env = { ...envDefaults(), flow: false, hour: C.hour, clouds: C.clouds ?? 0.4, fog: C.fog ?? 0.1, rain: C.rain || 0 }; g.home.sky = null; if (g.home.at === 'between') g.home.at = 'room'; g.sky.first = undefined; }
   async go(fresh) {
-    const id = this.run, g = this.g; try { if (this.st.ch >= this.book.length) { this.dress({ hour: 17 }); this.place(); } while (this.st.ch < this.book.length) { const C = this.chapter, S = this.st, step = C.steps[S.s]; if (S.s === 0 || fresh) { const set = () => { this.dress(C); this.place(step.at || C.at); }; if (S.s === 0) { this.st.top = Math.max(S.top, S.ch); await this.title(C, set); } else set(); } fresh = false; this.keep(); await step.run(this); if (id !== this.run) return; this.clean(); S.s++; if (S.s >= C.steps.length) { S.ch++; S.s = 0; S.top = Math.max(S.top, Math.min(S.ch, this.book.length - 1)); } } this.roam(); } catch (e) { if (e !== STOP) { console.error(e); g.halt = true; g.emit('crash', e); } }
+    const id = this.run, g = this.g; try { if (this.st.ch >= this.book.length) { this.dress({ hour: 17 }); this.place(); } while (this.st.ch < this.book.length) { const C = this.chapter, S = this.st, step = C.steps[S.s]; if (S.s === 0 || fresh) { const set = () => { this.dress(C); this.place(step.at || C.at); }; if (S.s === 0) await this.title(C, set); else set(); } fresh = false; this.keep(); await step.run(this); if (id !== this.run) return; this.clean(); S.s++; if (S.s >= C.steps.length) { S.done[C.title] = true; S.ch++; S.s = 0; } } this.roam(); } catch (e) { if (e !== STOP) { console.error(e); g.halt = true; g.emit('crash', e); } }
   }
   clean() { this.aim = this.target = this.locked = this.clock = this.pin = null; this.uses = []; this.took = []; this.g.emit('tale'); }
   /** After the last chapter the city stays open, with the shop. */
