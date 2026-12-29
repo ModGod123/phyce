@@ -6,7 +6,7 @@ A first-person and third-person city you can walk and drive, with a hallucinatio
 
 ## Play
 
-Unzip `PHYCE-1.10.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-1.10.0.exe` to install it. Windows 10 or 11, 64-bit, with a dedicated graphics card recommended. The game isn't code-signed, so Windows SmartScreen may ask you to confirm: choose **More info**, then **Run anyway**.
+Unzip `PHYCE-2.0.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-2.0.0.exe` to install it. Windows 10 or 11, 64-bit, with a dedicated graphics card recommended. The game isn't code-signed, so Windows SmartScreen may ask you to confirm: choose **More info**, then **Run anyway**.
 
 | Key | Does |
 | --- | --- |
@@ -18,13 +18,14 @@ Unzip `PHYCE-1.10.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-1.10.0
 | Tab | Inventory and dev menu, one key for both |
 | `` ` `` / `~` | Hallucination editor |
 | M | City map: click to place a waypoint |
+| K | Ledger, in Dealer Mode |
 | Numpad 0 | Hack menu |
 | 1 to 9, mouse wheel | Item slots (the same number again puts the item away) |
 | I, J | Inventory, drop what you hold |
 | `,` `.` | Previous and next preset |
 | `[` `]`, Alt + wheel | Weaker or stronger |
 | N, X, T | Normal vision, randomize, quick effect bar (then 1 to 8) |
-| B | Garage: 31 vehicles, any color |
+| B | Garage: 36 vehicles, any color |
 | G, E, Q | Manual gearbox on or off, shift up, shift down. On foot, E and Q lean |
 | L, H, R | Headlights, horn (siren in a police car), flip the car upright |
 | Left click | Punch, shoot, throw, smoke or take what you're holding |
@@ -47,6 +48,20 @@ Twenty-four chapters, from the main menu. You have five dollars, a man in the pa
 - **N** still returns to normal vision at any moment and never blocks the story.
 
 `node test/story.mjs` plays the whole thing twice, once to each ending.
+
+## Dealer
+
+A separate game mode with its own story, save and shop: **Dealer** on the main menu. Your grandmother has left you a flower shop with something else growing in the back. Sixteen acts and two endings. Everything it sells is invented.
+
+1. **Grow.** Plant nightjar on the bench in the back room and water it when it droops. It takes a couple of minutes; sleeping on the cot moves things along. How well you look after a pot decides its quality.
+2. **Make.** Trim the cut leaf at the long table: strip, clip, weigh, fold and seal, all with the mouse. Later there is a candy press for Hush.
+3. **Find.** Porchlights come up in the park after dark.
+4. **Sell.** Buyers appear on the map as colored dots. Walk up, press F and name a price. Better goods and better friends pay more; greed sends them away. Pale dots are people who don’t know you yet: give them a taste.
+5. **Fight.** Four gangs hold the corners. Take one and somebody you hire sells there for a cut, even while you’re elsewhere. Now and then a gang wants its corner back.
+
+Press **K** for the ledger: who wants what, your stock, orders from Nadia and your corners. Selling a lot in daylight, or in front of the police, gets you noticed. Being arrested or knocked out costs some cash and some of the bags you were carrying, never what is in the back room.
+
+The code is in `src/deal`: `goods.js` has the prices and people, `acts.js` the story. `node test/deal.mjs` plays it to both endings.
 
 ## Trippy Walks
 
@@ -92,7 +107,7 @@ Press Tab, then **Dev menu**:
 - **Cheats** has invincibility, one-hit kills, endless ammo, flying, hover car, endless nitro, speed, jump, gravity, slow motion and more.
 - **Go to** takes you to any landmark.
 - **Gun feel** scales recoil, kick, spread, sway and how fast the view settles, and fits parts to your guns.
-- **Spawn vehicles** has all 31, in any color.
+- **Spawn vehicles** has all 42, in any color. Six are hyper cars (Event Horizon, Seraph, Kilowatt Nine, Mantis R, Red Shift and Nocturne). They never appear in traffic or in the garage; this list is the only place to get one.
 - **Tune my car** sets power, grip, brakes, balance, ride height, springs, gearing, downforce, wheels, underglow and nitro, with ready-made setups.
 - **People** sets the chance that someone fights back when punched (10% to start) or held at gunpoint (8%), head size, crowds and riots.
 - **Police and gangs** switches each on or off, sets your wanted level, and starts fights.
@@ -137,7 +152,7 @@ Settings opens beside the live city, so you see each change as you make it. The 
 - **Air and sky:** realistic scattering sky, volumetric clouds, volumetric fog, sun shafts
 - **Camera:** bloom, motion blur, depth of field, ACES tone mapping, color grading with five looks, dynamic exposure, vignette, chromatic aberration, film grain
 - **Quality:** effects, edge smoothing (FXAA, 2× to 8× MSAA, or both), textures, particles, smoke, render resolution, steady frame rate (lowers the resolution when the game slows down), view distance, detail distance, crowd size
-- **Comfort:** field of view, camera motion, look smoothing, flash limiting
+- **Comfort:** field of view, camera motion, look smoothing, flash limiting, and which event messages appear (all, important ones, or none)
 
 `node test/effects.mjs` renders the city with each switch on and off and fails if the picture doesn't change.
 
@@ -165,6 +180,7 @@ GitHub also builds both files on every push: open the **Actions** tab, pick the 
 | `src/core` | Render pipeline, materials, generated textures, settings, saves |
 | `src/world` | City generator, sky, weather, people and their animation |
 | `src/play` | Vehicle and walking physics, traffic, car shapes, crash damage, ragdolls, weapons, hands, items, gangs, police |
+| `src/deal` | Dealer Mode: goods, plants, the two work tables, the back room and its story |
 | `src/story` | Story Mode, its chapters and bosses, the apartment, the other place, and the endless forest |
 | `src/audio` | Synthesized sound, psychedelic audio effects, playlist |
 | `src/ui` | Menus, editor, HUD |

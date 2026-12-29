@@ -5,6 +5,9 @@ import { Ragdolls } from '../src/play/ragdoll.js';
 import { carGeometry, PART, partGeometry } from '../src/play/carmesh.js';
 import { CARS, CAR_IDS, SHOWROOM, KERBSIDE, trafficPick } from '../src/play/carspecs.js';
 import { read } from '../src/ui/feed.js';
+import { cleanDeal, worth, verdict, smell, mixIn, grow, crop, PEOPLE, CREW, PRODUCTS } from '../src/deal/goods.js';
+import { gradeTrim, gradePress } from '../src/deal/table.js';
+import { ACTS } from '../src/deal/acts.js';
 import { grade, total } from '../src/play/roll.js';
 import { grade as gradeBong, total as totalBong, harsh } from '../src/play/bong.js';
 import { Body, cleanInv, invDefaults, stow, subDefaults, SUBSTANCES, ITEMS, ORDER, HOT, itemGeometry } from '../src/play/items.js';
@@ -76,3 +79,14 @@ test('hyper cars never turn up in traffic, at the kerb or in the garage', () => 
 test('event messages sort themselves by what they say', () => {
   assert.deepEqual(read('+$40 for the delivery'), { kind: 'cash', n: 40, sub: 'For the delivery' }); assert.equal(read('The police let you go').kind, 'law'); assert.equal(read('“Nice shoes. Mine now.”').head, '“Nice shoes. Mine now.”'); assert.deepEqual(read('Door locked. Try the back.'), { kind: 'note', head: 'Door locked', sub: 'Try the back.' });
 });
+test('dealer goods: better quality is worth more, greed is refused, lots average out', () => {
+  assert.ok(worth('nightjar', 0.9) > worth('nightjar', 0.3) && worth('hush', 0.7, 100) > worth('hush', 0.7, 0)); const fair = 30; assert.ok(verdict(30, fair).ok && verdict(20, fair).rel > 0); assert.ok(!verdict(45, fair, 1).ok && verdict(60, fair).say === 'An insult'); assert.equal(smell(30, fair), 'Fair'); assert.deepEqual(mixIn({ n: 2, q: 0.5 }, 2, 1), { n: 4, q: 0.75 }); assert.deepEqual(mixIn({ n: 3, q: 0.5 }, 0, 1), { n: 3, q: 0.5 });
+});
+test('a watered pot grows and a dry one barely does', () => {
+  const run = (water, up) => { const p = { crop: 'nightjar', g: 0.001, w: 1, care: 0 }; for (let t = 0; t < 150; t++) { if (water && p.w < 0.4) p.w = 1; grow(p, 1, up); } return p; }, wet = run(true), dry = run(false); assert.ok(wet.g > 0.95 && dry.g < 0.8 && run(true, { lamp: 1 }).g >= 1); assert.ok(wet.care > dry.care && crop(wet).q > crop(dry).q && crop(wet, { blades: 1 }).n === crop(wet).n + 2); assert.ok(wet.g <= 1);
+});
+test('a dealer save survives nonsense, and every act leaves a playable save behind', () => {
+  const s = cleanDeal({ money: 'lots', pots: [{ crop: 'gold', g: 9 }, { crop: 'nightjar', g: 0.5, w: 3 }], goods: { hush: { n: -4, q: 7 } }, people: { wren: { rel: 900, want: { id: 'plutonium', n: 3 } } }, crew: { bus: { till: NaN } } }); assert.equal(s.money, 40); assert.equal(s.pots[0].crop, null); assert.equal(s.pots[1].w, 1); assert.equal(s.goods.hush.n, 0); assert.equal(s.people.wren.rel, 100); assert.equal(s.people.wren.want, null); assert.equal(s.crew.bus.till, 0); assert.equal(Object.keys(s.people).length, PEOPLE.length);
+  const t = cleanDeal({}); for (const A of ACTS) { A.after?.(t); const back = cleanDeal(JSON.parse(JSON.stringify(t))); assert.deepEqual(back.crew, t.crew); assert.equal(back.rep, t.rep); } assert.ok(CREW.every((c) => t.crew[c.id].on)); assert.equal(ACTS.length, 16); assert.ok(Object.keys(PRODUCTS).length === 3);
+});
+test('the benches reward care', () => { assert.ok(gradeTrim({ torn: 0, snips: 15, nicks: 0, weight: 1, seal: 1, burn: 0 }).weigh === 1); assert.ok(gradeTrim({ torn: 4, snips: 5, nicks: 6, weight: 1.4, seal: 0.4, burn: 0.5 }).clip < 0.4); assert.ok(gradePress({ pour: 0.7, turns: 8, drops: 3, hits: [1, 1, 1] }).press === 1); assert.ok(gradePress({ pour: 0.1, turns: 20, drops: 5, hits: [0.2, 0, 0.1] }).press < 0.2); });
