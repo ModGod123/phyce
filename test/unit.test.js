@@ -33,7 +33,7 @@ test('every car settles, accelerates, brakes and stays upright', async () => {
   for (const id of Object.keys(CARS)) {
     const d = new Drive(p.R, p.world, id, { x: 0, y: 0.05, z: 400 }, { x: 0, y: 0, z: 0, w: 1 }), go = (o, s, until) => { let t = 0; for (; t < s && !until?.(); t += STEP) { d.step(STEP, { steer: 0, gas: 0, brake: 0, hand: 0, ...o }); p.world.step(); } return t; }; go({}, 1.5); const y = d.body.translation().y; assert.ok(Math.abs(y) < 0.12, `${id} rests at ${y}`);
     const t60 = go({ gas: 1 }, 25, () => d.speed > 26.8); assert.ok(t60 > 2 && t60 < 22, `${id} 0-60 in ${t60}`); const z = d.body.translation().z; go({ brake: 1 }, 10, () => d.speed < 0.3); const m = z - d.body.translation().z; assert.ok(m > 18 && m < 80, `${id} stops in ${m} m`); go({ brake: 1 }, 2); assert.ok(d.speed < -2, `${id} reverses`);
-    go({ gas: 1, steer: 1 }, 6); const q = d.body.rotation(); assert.ok(1 - 2 * (q.x * q.x + q.z * q.z) > (id === 'bike' ? 0.6 : 0.8), `${id} rolled over`); d.dispose();
+    go({ gas: 1, steer: 1 }, 6); const q = d.body.rotation(); assert.ok(1 - 2 * (q.x * q.x + q.z * q.z) > (CARS[id].bike ? 0.6 : 0.8), `${id} rolled over`); d.dispose();
   }
 });
 test('walking climbs kerbs and stairs, and stops at walls', async () => {

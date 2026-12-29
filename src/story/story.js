@@ -14,7 +14,7 @@ const STOP = Symbol('stop'), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y
 export const PARK = { x: 2.5, z: 60 };
 /** Everything Mirrow sells. It is all five dollars; the story says why. */
 export const PRICE = 5;
-export const SHELVES = [['To swallow', ['lsd', 'shrooms', 'pill', 'mescaline', 'brownie', 'tea', 'bars', 'lean', 'down', 'fent']], ['To smoke or sniff', ['joint', 'blunt', 'cigarette', 'dmt', 'coke', 'ketamine', 'meth', 'nitrous', 'bong', 'pipe', 'vape', 'papers']], ['From the bottom of the bag', ['naloxone', 'pistol', 'machete', 'shotgun', 'grenade', 'molotov']]];
+export const SHELVES = [['To swallow', ['lsd', 'shrooms', 'pill', 'mescaline', 'brownie', 'tea', 'bars', 'lean', 'down', 'fent', 'twocb', 'pcp', 'study']], ['To smoke or sniff', ['opium', 'crack', 'salvia', 'joint', 'blunt', 'cigarette', 'dmt', 'coke', 'ketamine', 'meth', 'nitrous', 'bong', 'pipe', 'vape', 'papers']], ['From the bottom of the bag', ['naloxone', 'pistol', 'machete', 'shotgun', 'grenade', 'molotov']]];
 
 /** Story Mode. Chapters are lists of steps; every step is a function that waits for things to happen in the city. Dying or loading starts the current step again with whatever you carried into it. */
 export class Story {

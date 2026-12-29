@@ -6,7 +6,7 @@ A first-person and third-person city you can walk and drive, with a hallucinatio
 
 ## Play
 
-Unzip `PHYCE-1.8.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-1.8.0.exe` to install it. Windows 10 or 11, 64-bit, with a dedicated graphics card recommended. The game isn't code-signed, so Windows SmartScreen may ask you to confirm: choose **More info**, then **Run anyway**.
+Unzip `PHYCE-1.9.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-1.9.0.exe` to install it. Windows 10 or 11, 64-bit, with a dedicated graphics card recommended. The game isn't code-signed, so Windows SmartScreen may ask you to confirm: choose **More info**, then **Run anyway**.
 
 | Key | Does |
 | --- | --- |
@@ -24,7 +24,7 @@ Unzip `PHYCE-1.8.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-1.8.0.e
 | `,` `.` | Previous and next preset |
 | `[` `]`, Alt + wheel | Weaker or stronger |
 | N, X, T | Normal vision, randomize, quick effect bar (then 1 to 8) |
-| B | Garage: nineteen vehicles, any color |
+| B | Garage: 31 vehicles, any color |
 | G, E, Q | Manual gearbox on or off, shift up, shift down. On foot, E and Q lean |
 | L, H, R | Headlights, horn (siren in a police car), flip the car upright |
 | Left click | Punch, shoot, throw, smoke or take what you're holding |
@@ -36,21 +36,21 @@ Every key can be changed under Controls.
 
 ## Story
 
-Eighteen chapters, from the main menu. You have five dollars, a man in the park has one tab of LSD, and your couch is across the street behind the red door. After the second chapter his bag is open: everything in it costs $5, and the gangs have full pockets.
+Twenty-four chapters, from the main menu. You have five dollars, a man in the park has one tab of LSD, and your couch is across the street behind the red door. After the second chapter his bag is open: everything in it costs $5, and the gangs have full pockets.
 
 - The gold marker shows where to go. In a conversation, press a number to answer and `Esc` to skip a line.
 - The story saves itself at every step. Dying puts you back at the start of the step you were on.
 - Finished chapters can be replayed from the **Story** page. There are two endings, and the city stays open afterwards.
 - The dev menu, the garage, the hack menu and the hallucination editor are locked in the story. Press their key and a keypad comes up; the code is **7002**, and it stays unlocked until you leave the story.
 - Bosses show a health bar at the top. Each one has a trick to it, and the goal line tells you what it is.
-- Story saves from version 1.5 carry over: the new chapters sit just before the last one.
+- Story saves from version 1.5 on carry over: new chapters are slotted in and what you finished still counts.
 - **N** still returns to normal vision at any moment and never blocks the story.
 
 `node test/story.mjs` plays the whole thing twice, once to each ending.
 
 ## Trippy Walks
 
-A forest with no end. Follow the path or leave it; there is nothing to finish. The woods change every couple of hundred metres, eight kinds in all, and the hallucination never holds still. Press F to let your legs do the walking, `[` and `]` for weaker or stronger, `` ` `` for the hallucination editor, N for normal vision. Your pockets have a few things in them.
+A forest with no end. Follow the path or leave it; there is nothing to finish. The woods change every couple of hundred metres, thirteen kinds in all, and the hallucination never holds still. Press F to let your legs do the walking, `[` and `]` for weaker or stronger, `` ` `` for the hallucination editor, N for normal vision. Your pockets have a few things in them.
 
 The forest is in `src/story/forest.js`: add a wood to `WOODLANDS`, or an effect to `VOICES`.
 
@@ -58,11 +58,21 @@ The forest is in `src/story/forest.js`: add a wood to `WOODLANDS`, or an effect 
 
 The red door with the two plant pots, on the east side of the park, is yours in the sandbox too. Press F on the couch to sit. Smoke stays in the room and builds up; enough of it gets you high by itself. The higher you are, the more company you have.
 
+### Rolling
+
+Press F at the coffee table, or look down at it from the couch, to roll a joint by hand: pick the bud, grind it, fold a filter, lay the paper, fill it evenly, shape it, tuck, lick, seal, pack and twist. Every step is done with the mouse and every step is graded. A good one burns slowly and evenly; a bad one runs out early.
+
 The room is built in `src/story/places.js`. Its three posters are canvases, ready to be swapped for pictures.
 
 ## Sandbox
 
 You start with bare hands. Five wizards stand somewhere in the city; find one, press F, and they hand you free things to smoke or take. In the inventory (I) you drag items between the bag and the nine slots, or out of the window to drop them.
+
+**Shops.** Corner stores (green, S on the map) and liquor stores (red, L) can be walked into. Buy at the counter, take a delivery job, or point a gun at the clerk. Dealers stand by barrel fires in the alleys (yellow dots) with harder things in the coat.
+
+**Money.** Deliveries, robberies and gang fights pay. While study pills are working, everything pays double.
+
+**Out of town.** The boardwalk and its big wheel are to the north, the farms to the south, the outer docks to the east and the airfield to the west.
 
 Cars have drivers, and sometimes passengers. Shoot the driver and the car rolls to a stop. Stop next to one and press F to take it.
 
@@ -74,15 +84,15 @@ Cars hit you too. A slow one knocks you over, a fast one kills you, and a motorb
 
 Press Tab, then **Dev menu**:
 
-- **Items** gives you any of 42 things. Guns: pistol, revolver, stun gun, SMG, shotgun, sawn-off, assault rifle, battle rifle, machine gun, minigun, sniper rifle, grenade launcher, rocket launcher. Also a bat, a knife, a machete, grenades and molotovs, everything there is to smoke, sniff or swallow, and naloxone, which reverses an opioid overdose. Opioids add up: take too many and you stop breathing.
+- **Items** gives you any of 64 things. Guns: pistol, revolver, stun gun, SMG, shotgun, sawn-off, assault rifle, battle rifle, machine gun, minigun, sniper rifle, grenade launcher, rocket launcher, hand cannon, machine pistol, bullpup, marksman rifle, drum shotgun, crossbow, rail gun, flamethrower. Also a bat, a knife, a machete, grenades and molotovs, everything there is to smoke, sniff or swallow, and naloxone, which reverses an opioid overdose. Opioids add up: take too many and you stop breathing.
 - **Cheats** has invincibility, one-hit kills, endless ammo, flying, hover car, endless nitro, speed, jump, gravity, slow motion and more.
 - **Go to** takes you to any landmark.
 - **Gun feel** scales recoil, kick, spread, sway and how fast the view settles, and fits parts to your guns.
-- **Spawn vehicles** has all nineteen, in any color.
+- **Spawn vehicles** has all 31, in any color.
 - **Tune my car** sets power, grip, brakes, balance, ride height, springs, gearing, downforce, wheels, underglow and nitro, with ready-made setups.
 - **People** sets the chance that someone fights back when punched (10% to start) or held at gunpoint (8%), head size, crowds and riots.
 - **Police and gangs** switches each on or off, sets your wanted level, and starts fights.
-- **Crashes** adjusts how cars bend: softness, strength, springiness, dent size, fragility, and what is allowed to break. Creasing, shunting, sparks, cabin strength and how much a crash hurts you have their own sliders. Presets run from Realistic to Tank, Jelly and Demolition derby.
+- **Crashes** also sizes explosions: fireball, debris, smoke, shake and shockwave. It adjusts how cars bend: softness, strength, springiness, dent size, fragility, and what is allowed to break. Creasing, shunting, sparks, cabin strength and how much a crash hurts you have their own sliders. Presets run from Realistic to Tank, Jelly and Demolition derby.
 - **Blood and gore** sets how much blood, how far it sprays, its color, how long it stays, and whether arms, legs and heads come off. Blood is a liquid: it pools, spreads, runs down walls, dries, and gets carried on shoes and tyres. Runniness, drying time and bleeding are adjustable, or switch the liquid off for flat stains. Presets run from None to Ridiculous, and Paint replaces it with color. The same page is in Settings.
 - **Substances** sets how strong and how long each one is. Normal vision (N) ends all of them at once.
 - **Visuals** has night vision, thermal, VHS, comic, pixel and noir filters, plus wireframe.

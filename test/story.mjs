@@ -1,10 +1,10 @@
 // Plays Story Mode from the first line to both endings, doing whatever each goal asks for.
 import { open } from './harness.mjs';
-const only = process.argv[2], g = await open({ w: 640, h: 360, gfx: { scale: 0.4 } }), { page } = g; let bad = 0;
+const only = process.argv[2], from = +process.argv[3] || 0, g = await open({ w: 640, h: 360, gfx: { scale: 0.4 } }), { page } = g; let bad = 0;
 await page.evaluate(() => { phyce.settings.audio.master = 0; phyce.settings.sandbox.gangs = false; phyce.settings.sandbox.police = true; });
 for (const pick of only ? [+only] : [0, 1]) {
-  const r = await page.evaluate(async (pick) => {
-    const P = phyce, s = P.story, H = P.home, sb = P.sb, log = [], seen = new Set(); P.saves.story = null; s.begin(0); const flush = () => new Promise((ok) => { const c = new MessageChannel(); c.port1.onmessage = ok; c.port2.postMessage(0); }), tp = (t) => { if (Math.hypot(P.focus.x - t.x, P.focus.z - t.z) < 1.4) return; if (P.car) P.leaveCar(true); P.phys.stream(t.x, t.z); P.walker.teleport(t.x + 0.9, H.at ? (H.at === 'room' ? 260.05 : H.at === 'liquor' ? 300.05 : 420.05) : 0.2, t.z + 0.6); }; let at = '', still = 0;
+  const r = await page.evaluate(async ([pick, from]) => {
+    const P = phyce, s = P.story, H = P.home, sb = P.sb, log = [], seen = new Set(); P.saves.story = null; s.begin(from); const flush = () => new Promise((ok) => { const c = new MessageChannel(); c.port1.onmessage = ok; c.port2.postMessage(0); }), tp = (t) => { if (Math.hypot(P.focus.x - t.x, P.focus.z - t.z) < 1.4) return; if (P.car) P.leaveCar(true); P.phys.stream(t.x, t.z); P.walker.teleport(t.x + 0.9, H.at ? (H.at === 'room' ? 260.05 : H.at === 'liquor' ? 300.05 : 420.05) : 0.2, t.z + 0.6); }; let at = '', still = 0;
     for (let k = 0; k < 90000; k++) {
       try { P.update(0.05); } catch (e) { return { log, error: e.message, at, stack: e.stack.slice(0, 1500), pos: P.focus.toArray(), car: !!P.car }; } if (k % 4 === 0) await flush(); if (P.halt) return { log, error: 'halted', at }; const S = s.st, here = `${S.ch}.${S.s}`; if (here !== at) { at = here; still = 0; log.push(here); if (S.ch > 23) break; } if (++still > 5200) return { log, error: 'stuck', at, aim: typeof s.aim?.text === 'function' ? s.aim.text() : s.aim?.text, mode: P.mode, pos: P.focus.toArray(), home: H.at };
       if (k % 5) continue; if (s.shopping) { s.buy('shrooms'); s.buy('naloxone'); s.shopping.done(); continue; } if (s.talk) { seen.add(s.talk.who); if (/undefined|NaN/.test(s.talk.text)) return { log, error: s.talk.text }; s.talk.done(s.talk.choices ? Math.min(pick, s.talk.choices.length - 1) : 0); continue; } if (P.mode !== 'play') continue;
@@ -13,6 +13,6 @@ for (const pick of only ? [+only] : [0, 1]) {
       if (s.uses.length) { const u = s.uses[s.oddly?.() ? 1 : 0]; if (H.at === 'room' && u.at.x < 70) H.put('street'); tp({ x: u.at.x, z: u.at.z }); P.update(0.05); const q = P.prompt(); if (q?.text === u.text) q.go(); continue; } const t = s.target; if (t && !s.boss && H.at !== 'forest' && !P.forest.on) { const zone = H.at === 'liquor' ? 'liquor' : t.y > 400 ? 'between' : t.y > 250 ? 'room' : null; if (H.at === 'room' && zone === null) { if (!s.locked) H.put('street'); } else if (zone === H.at) { tp({ x: t.x, z: t.z }); if (H.at === null && Math.abs(t.z - 106) < 1 && Math.abs(t.x - 63.4) < 1 && P.prompt()?.text === 'Go home') H.enter(); } }
     }
     const st = P.saves.story, out = { log, seen: [...seen], done: st.flags.done, robe: !!st.flags.robe, money: st.money, kind: P.people.player.kind }; P.home.put('street'); for (let i = 0; i < 40; i++) P.update(0.05); s.stop(); out.wizards = P.people.wizards.every((w) => w.show && !w.gone); out.left = P.scene.children.length; return out;
-  }, pick); console.log(JSON.stringify(r)); if (r.error || !r.done || r.robe !== !!pick || !r.wizards) bad++;
+  }, [pick, from]); console.log(JSON.stringify(r)); if (r.error || !r.done || r.robe !== !!pick || !r.wizards) bad++;
 }
 const errs = g.errors.filter((e) => !/GL Driver/.test(e)); if (errs.length) { console.log(errs.slice(0, 6)); bad++; } await g.close(); console.log(bad ? 'FAIL' : 'PASS'); process.exit(bad ? 1 : 0);
