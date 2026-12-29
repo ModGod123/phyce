@@ -4,12 +4,12 @@ export const PARTS = {
   optic: { name: 'Sight', kinds: { none: 'Iron sights', holo: 'Holo sight', x3: '3× scope' } }, muzzle: { name: 'Muzzle', kinds: { none: 'Bare', quiet: 'Suppressor', brake: 'Brake' } }, under: { name: 'Under the barrel', kinds: { none: 'Nothing', grip: 'Foregrip' } }, side: { name: 'Side rail', kinds: { none: 'Nothing', laser: 'Laser', light: 'Torch' } }, mag: { name: 'Magazine', kinds: { none: 'Standard', long: 'Extended' } },
 };
 /** Which guns take which parts. */
-export const FITS = { pistol: ['optic', 'muzzle', 'side', 'mag'], smg: ['optic', 'muzzle', 'under', 'side', 'mag'], shotgun: ['optic', 'side'], rifle: ['muzzle', 'under', 'side', 'mag'], battle: ['optic', 'muzzle', 'under', 'side', 'mag'], lmg: ['optic', 'muzzle', 'side'], sniper: ['muzzle', 'side', 'mag'], revolver: ['optic'] };
+export const FITS = { pistol: ['optic', 'muzzle', 'side', 'mag'], smg: ['optic', 'muzzle', 'under', 'side', 'mag'], shotgun: ['optic', 'side'], rifle: ['muzzle', 'under', 'side', 'mag'], battle: ['optic', 'muzzle', 'under', 'side', 'mag'], lmg: ['optic', 'muzzle', 'side'], sniper: ['muzzle', 'side', 'mag'], revolver: ['optic'], magnum: ['optic'], mpistol: ['muzzle', 'mag'], bullpup: ['muzzle', 'side', 'mag'], marksman: ['muzzle', 'side', 'mag'], drum: ['optic', 'side'] };
 // Height of the flat top each sight clamps to, and how far along the gun it sits.
-export const RAIL = { pistol: [0.0512, 0.0], smg: [0.0725, -0.05], shotgun: [0.0625, -0.02], battle: [0.079, 0.0], lmg: [0.09, 0.0], revolver: [0.0635, -0.03] };
+export const RAIL = { pistol: [0.0512, 0.0], smg: [0.0725, -0.05], shotgun: [0.0625, -0.02], battle: [0.079, 0.0], lmg: [0.09, 0.0], revolver: [0.0635, -0.03], magnum: [0.0715, -0.14], drum: [0.0835, -0.02] };
 // Underside of the handguard, where a foregrip clamps on.
 export const UNDER = { smg: [0.003, -0.276], rifle: [0.014, -0.372], battle: [0.008, -0.288] };
-export const MODES = { smg: ['auto', 'burst', 'semi'], rifle: ['auto', 'burst', 'semi'], battle: ['auto', 'semi'], lmg: ['auto', 'burst'] };
+export const MODES = { smg: ['auto', 'burst', 'semi'], rifle: ['auto', 'burst', 'semi'], battle: ['auto', 'semi'], lmg: ['auto', 'burst'], mpistol: ['auto', 'burst'], bullpup: ['auto', 'burst', 'semi'], drum: ['auto', 'semi'] };
 export const modDefaults = () => ({ optic: 'none', muzzle: 'none', under: 'none', side: 'none', mag: 'none' });
 export function cleanMods(raw) { const o = {}; for (const id in FITS) { const r = raw?.[id]; if (!r || typeof r !== 'object') continue; const m = modDefaults(); let any = false; for (const k of FITS[id]) if (PARTS[k].kinds[r[k]] && r[k] !== 'none') { m[k] = r[k]; any = true; } if (any) o[id] = m; } return o; }
 const cache = new Map();
@@ -23,7 +23,8 @@ export function fitted(id, m) {
 // Recoil, one shot after another: [up, sideways], in multiples of the gun's kick. Learn it and you can hold it down.
 const path = (n, up, side) => Array.from({ length: n }, (_, i) => [up(i), side(i)]);
 export const RECOIL = {
+  bullpup: path(36, (i) => (i < 1 ? 0.8 : i < 8 ? 0.95 : 0.5), (i) => Math.sin(i * 0.4) * 0.6), mpistol: path(32, (i) => (i < 6 ? 1.1 : 0.75), (i) => Math.sin(i * 0.9) * 0.9 + 0.3),
   smg: path(30, (i) => (i < 5 ? 0.9 + i * 0.05 : 0.7 - i * 0.008), (i) => Math.sin(i * 0.62) * Math.min(1, i / 4) * 0.8), rifle: path(30, (i) => (i < 1 ? 0.8 : i < 9 ? 1.05 : 0.45), (i) => (i < 4 ? 0.1 : i < 12 ? 0.55 : i < 20 ? -0.75 : 0.6)), battle: path(30, (i) => (i < 1 ? 0.9 : i < 7 ? 1.25 : 0.4), (i) => (i < 3 ? -0.1 : i < 8 ? -0.6 : i < 16 ? 0.95 : -0.85)), lmg: path(60, (i) => (i < 6 ? 1 : 0.5 + 0.15 * Math.sin(i)), (i) => 0.75 * Math.sin(i * 0.31)), minigun: path(40, (i) => (i < 12 ? 0.8 : 0.3), (i) => 0.6 * Math.sin(i * 0.17)),
 };
 /** Which bullets carry on through a body or a thin panel, and how much of them is left. */
-export const THROUGH = { rifle: 0.55, battle: 0.62, sniper: 0.85, lmg: 0.55, revolver: 0.4 };
+export const THROUGH = { rifle: 0.55, battle: 0.62, sniper: 0.85, lmg: 0.55, revolver: 0.4, magnum: 0.5, bullpup: 0.5, marksman: 0.75, crossbow: 0.6, railgun: 0.98 };
