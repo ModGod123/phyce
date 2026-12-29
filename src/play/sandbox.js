@@ -40,7 +40,7 @@ export class Sandbox {
   knock(p, vel, ko = 2.6, tone = 0) { p.ko = ko; const r = this.rags.start(p, vel, tone ? 1 : 4); r.tone = tone; return r; }
   /** The player hurt somebody: their friends hear about it, and so might the police. */
   harm(p, how, alive = true) {
-    if (!alive || p.wizard) return; const killed = p.hp <= 0, P = this.police; P.shotAt = P.t; if (p.gang) { this.gangs.provoke(p.gang, how !== 'assault'); if (killed) { this.combat.disarm(p); this.g.story.loot(); } P.crime(how === 'assault' ? 'assault' : 'gunfire', p.pos); return; }
+    if (!alive || p.wizard) return; const killed = p.hp <= 0; if (killed && p.trader) this.g.trade.fell(p); const P = this.police; P.shotAt = P.t; if (p.gang) { this.gangs.provoke(p.gang, how !== 'assault'); if (killed) { this.combat.disarm(p); this.g.story.on ? this.g.story.loot() : this.g.trade.earn(6 + Math.floor(Math.random() * 15), 'from their pockets'); } P.crime(how === 'assault' ? 'assault' : 'gunfire', p.pos); return; }
     if (p.cop) { if (killed && p.mind) this.combat.disarm(p); P.crime(killed ? 'copkill' : 'cop', p.pos); if (killed && ++P.killed > 7) P.raise(0, 5); else if (killed && P.killed > 3) P.raise(0, 4); return; } P.crime(killed ? 'killing' : how, p.pos);
   }
   /** Everyone gets out of a car: the living climb out and run, the dead fall out of the door. */
@@ -71,7 +71,7 @@ export class Sandbox {
   recoil(p, by, side = Math.random() < 0.5 ? 1 : -1) { p.flinch = 0.42; p.flinchBy = by; p.hitSide = side; }
   alarm(p, r) { this.g.people.scare(p.x, p.z, r); }
   /** Running out of health cuts straight to black; the player wakes up as it fades back in. */
-  hurt(n, from = null) { if (this.dev.god || this.out) return; this.hp -= n; this.hurtT = 0; this.g.emit('hurt', n, from); if (this.hp > 0) return; this.out = true; this.hp = 1; this.dev.time = this.dev.time < 1 ? 1 : this.dev.time; const hunted = this.police.stars > 0 || this.gangs.crews.some((c) => c.mad); this.g.emit('blackout', () => { this.hp = 100; this.tumble.stop(); this.out = false; for (const p of this.g.people.list) p.fight = false; if (this.g.car) this.g.leaveCar(true); if (this.g.story.on) { this.g.story.again(); return; } if (hunted) { this.police.wipe(); this.gangs.calm(); this.g.emit('stars', 0); this.g.phys.stream(38, -52); this.g.walker.teleport(38, 0.15, -52); } }); }
+  hurt(n, from = null) { if (this.dev.god || this.out) return; n *= this.body.feel.tough ?? 1; this.hp -= n; this.hurtT = 0; this.g.emit('hurt', n, from); if (this.hp > 0) return; this.out = true; this.hp = 1; this.dev.time = this.dev.time < 1 ? 1 : this.dev.time; const hunted = this.police.stars > 0 || this.gangs.crews.some((c) => c.mad); this.g.emit('blackout', () => { this.hp = 100; this.tumble.stop(); this.out = false; for (const p of this.g.people.list) p.fight = false; if (this.g.car) this.g.leaveCar(true); if (this.g.story.on) { this.g.story.again(); return; } if (hunted) { this.police.wipe(); this.gangs.calm(); this.g.emit('stars', 0); this.g.phys.stream(38, -52); this.g.walker.teleport(38, 0.15, -52); } }); }
 
   // ── Bullets
   /** First thing along a ray: person, ragdoll, car, loose object or building. */
