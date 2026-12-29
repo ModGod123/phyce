@@ -70,11 +70,12 @@ export class Game {
     addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); if (this.mode === 'play' && !globalThis.PHYCE_DEBUG) this.emit('escape'); });
     const move = (e, k) => { this.mouse.x += clamp(e.movementX, -300, 300) * k; this.mouse.y += clamp(e.movementY, -300, 300) * k; }; let drag = false;
     addEventListener('mousemove', (e) => { if (document.pointerLockElement === this.canvas) move(e, 1); else if (drag && this.playing) move(e, 1); }); this.btn = { fire: false, aim: false, hit: false }; this.canvas.addEventListener('mousedown', (e) => { document.activeElement?.blur?.(); if (this.mode !== 'play') { drag = true; return; } if (document.pointerLockElement !== this.canvas && !globalThis.PHYCE_DEBUG) { this.lock(); return; } if (e.button === 0) this.btn.fire = this.btn.hit = true; if (e.button === 2) this.btn.aim = true; if (e.button === 1) { e.preventDefault(); this.sb.hacks.jump(); } }); addEventListener('mouseup', (e) => { drag = false; if (e.button === 0) this.btn.fire = false; if (e.button === 2) this.btn.aim = false; }); addEventListener('contextmenu', (e) => e.preventDefault());
-    document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) return; if (this.mode === 'play' && !this.unlocking) this.emit('escape'); this.unlocking = false; });
+    document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement || this.mode !== 'play' || globalThis.PHYCE_DEBUG) return; if (performance.now() - (this.unlockT || 0) < 800) this.lock(); else this.emit('escape'); });
     addEventListener('wheel', (e) => { if (this.mode !== 'play') return; if (e.altKey) this.setDose(this.trip.dose - Math.sign(e.deltaY) * 0.05); else this.sb.guns.cycle(Math.sign(e.deltaY)); }, { passive: true });
   }
   lock() { const p = this.canvas.requestPointerLock?.(); p?.catch?.(() => {}); }
-  unlock() { if (document.pointerLockElement) { this.unlocking = true; document.exitPointerLock(); } }
+  /** Our own release can arrive late, after play has started again: only a release nobody asked for means Esc. */
+  unlock() { if (document.pointerLockElement) { this.unlockT = performance.now(); document.exitPointerLock(); } }
   get playing() { return ['play', 'panel', 'dev', 'bag', 'map', 'hack'].includes(this.mode); }
   held(a) { return this.keys.has(this.settings.binds[a]) || (a === 'forward' && this.keys.has('ArrowUp')) || (a === 'back' && this.keys.has('ArrowDown')) || (a === 'left' && this.keys.has('ArrowLeft')) || (a === 'right' && this.keys.has('ArrowRight')) ? 1 : 0; }
   command(code) {
