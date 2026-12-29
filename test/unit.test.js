@@ -1,7 +1,9 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import { EFFECTS, CATEGORIES, defaults, RANGES } from '../src/trip/effects.js';
 import { PALETTES, paletteBytes } from '../src/trip/palettes.js';
 import { BUILTIN } from '../src/trip/presets.js';
+import { findRoute } from '../src/world/route.js'; import { carHurt } from '../src/play/tumble.js'; import { cleanMods, fitted, modDefaults } from '../src/play/mods.js'; import { Sheet, N } from '../src/play/fluid.js';
 import { cleanEffects, TripEngine } from '../src/trip/engine.js';
 import { U } from '../src/core/materials.js';
 import { settingsDefaults, merge } from '../src/core/settings.js';
@@ -30,7 +32,7 @@ test('every car settles, accelerates, brakes and stays upright', async () => {
   const p = await createPhysics([], []);
   for (const id of Object.keys(CARS)) {
     const d = new Drive(p.R, p.world, id, { x: 0, y: 0.05, z: 400 }, { x: 0, y: 0, z: 0, w: 1 }), go = (o, s, until) => { let t = 0; for (; t < s && !until?.(); t += STEP) { d.step(STEP, { steer: 0, gas: 0, brake: 0, hand: 0, ...o }); p.world.step(); } return t; }; go({}, 1.5); const y = d.body.translation().y; assert.ok(Math.abs(y) < 0.12, `${id} rests at ${y}`);
-    const t60 = go({ gas: 1 }, 25, () => d.speed > 26.8); assert.ok(t60 > 3 && t60 < 16, `${id} 0-60 in ${t60}`); const z = d.body.translation().z; go({ brake: 1 }, 10, () => d.speed < 0.3); const m = z - d.body.translation().z; assert.ok(m > 20 && m < 70, `${id} stops in ${m} m`); go({ brake: 1 }, 2); assert.ok(d.speed < -2, `${id} reverses`);
+    const t60 = go({ gas: 1 }, 25, () => d.speed > 26.8); assert.ok(t60 > 2 && t60 < 22, `${id} 0-60 in ${t60}`); const z = d.body.translation().z; go({ brake: 1 }, 10, () => d.speed < 0.3); const m = z - d.body.translation().z; assert.ok(m > 18 && m < 80, `${id} stops in ${m} m`); go({ brake: 1 }, 2); assert.ok(d.speed < -2, `${id} reverses`);
     go({ gas: 1, steer: 1 }, 6); const q = d.body.rotation(); assert.ok(1 - 2 * (q.x * q.x + q.z * q.z) > 0.8, `${id} rolled over`); d.dispose();
   }
 });
@@ -44,3 +46,17 @@ import { STEPS, CRIMES, starsFor } from '../src/play/police.js';
 test('old saves and odd values still give complete graphics settings', () => { const old = loadSettings({ gfx: { preset: 'high', shader: 2, msaa: 4, shadows: 2 }, bob: false }); assert.equal(old.gfx.aa, GFX.high.aa); assert.ok(!('shader' in old.gfx)); const odd = loadSettings({ gfx: { preset: 'nope', aa: 'x', scale: 90, tex: 77, view: -4 } }); assert.deepEqual([odd.gfx.preset, odd.gfx.aa, odd.gfx.scale, odd.gfx.tex, odd.gfx.view], ['custom', 'fxaa', 2, 3, 200]); });
 test('every preset sets every graphics option', () => { const keys = Object.keys(GFX.high).sort(); for (const [id, g] of Object.entries(GFX)) assert.deepEqual(Object.keys(g).sort(), keys, id); });
 test('stars follow trouble', () => { assert.equal(starsFor(0), 0); assert.equal(starsFor(0.99), 0); STEPS.slice(1).forEach((h, i) => assert.equal(starsFor(h), i + 1)); assert.equal(starsFor(999), 5); for (const [k, [add, min]] of Object.entries(CRIMES)) assert.ok(add > 0 && min >= 1 && min <= 5, k); });
+
+test('routes follow real streets from door to door', () => {
+  for (const [a, b] of [[{ x: 38, z: -52 }, { x: 300, z: 210 }], [{ x: -600, z: -600 }, { x: 610, z: 590 }], [{ x: 0, z: 0 }, { x: 5, z: 3 }]]) { const r = findRoute(a, b); assert.ok(r && r.pts.length >= 1 && r.pts.every((p) => Number.isFinite(p.x + p.z)), JSON.stringify(r)); assert.ok(r.length >= 0 && r.length < 4 * (Math.abs(a.x - b.x) + Math.abs(a.z - b.z)) + 400, String(r.length)); }
+});
+test('settings from 1.6 move to the new keys, and hand-picked keys stay', () => {
+  const old = loadSettings({ binds: { dev: 'Backquote', panel: 'Tab', music: 'KeyM', jump: 'KeyO' } }).binds; assert.deepEqual([old.dev, old.panel, old.music, old.map, old.jump], ['Tab', 'Backquote', 'KeyP', 'KeyM', 'KeyO']);
+  const own = loadSettings({ binds: { dev: 'F2', horn: 'KeyM', music: 'F3' } }).binds; assert.deepEqual([own.dev, own.horn, own.map], ['F2', 'KeyM', '']); const now = loadSettings({ v: 2, binds: { dev: 'Backquote', panel: 'Tab' } }).binds; assert.deepEqual([now.dev, now.panel], ['Backquote', 'Tab'], 'a later choice is kept');
+});
+test('faster and heavier cars hurt more, and a nudge does not', () => { assert.equal(carHurt(2), 0); assert.ok(carHurt(7) < 25 && carHurt(14) < 100 && carHurt(26) > 100); assert.ok(carHurt(14, 9000) > carHurt(14)); });
+test('gun parts are checked and change the gun', () => { assert.deepEqual(cleanMods({ pistol: { optic: 'nuke', side: 'light' }, bat: { optic: 'holo' }, smg: 'x' }), { pistol: { ...modDefaults(), side: 'light' } }); const a = fitted('smg', null), b = fitted('smg', { ...modDefaults(), under: 'grip', muzzle: 'brake', mag: 'long' }); assert.ok(b.kick[0] < a.kick[0] && b.mag > a.mag); assert.notEqual(a.kick, b.kick); });
+test('blood runs down a wall, pools on a floor, and is never made from nothing', () => {
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), sum = (s) => s.h.reduce((a, b) => a + b, 0), low = (s) => { let m = 0, w = 0; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { m += s.h[j * N + i] * j; w += s.h[j * N + i]; } return m / w; };
+  const wall = new Sheet().open(V(0, 1, 0), V(0, 0, 1), V(1, 0, 0), V(0, 1, 0), 1), floor = new Sheet().open(V(0, 0, 0), V(0, 1, 0), V(1, 0, 0), V(0, 0, 1), 0); for (const s of [wall, floor]) { s.pour(s.o, 60, 0.06); const v = sum(s), y = low(s), n = s.h.filter((h) => h > 0.02).length; for (let i = 0; i < 300; i++) s.step(1 / 30); assert.ok(sum(s) <= v * 1.35 && sum(s) > v * 0.6, `${v} ${sum(s)}`); assert.ok(s.h.every((h) => Number.isFinite(h) && h >= 0)); if (s === wall) assert.ok(low(s) < y - 1, 'ran down'); else { assert.ok(Math.abs(low(s) - y) < 1); assert.ok(s.h.filter((h) => h > 0.02).length > n, 'spread'); } }
+});

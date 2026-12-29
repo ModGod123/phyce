@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Drive } from './drive.js';
 import { Geo } from '../core/geo.js';
 import { looseMaterial, patch, U } from '../core/materials.js';
-import { hasRoad, HALF } from '../world/city.js';
+import { hasRoad, HALF, REACH } from '../world/city.js';
 import { groundAt } from './combat.js';
 import { seatOf } from './carmesh.js';
 
@@ -40,7 +40,7 @@ export class Police {
   // ── Cars
   /** Puts a police car on a street out of sight and sends it over. */
   send(kind = 'police') {
-    const g = this.g, f = this.known; for (let t = 0; t < 40; t++) { const axis = Math.random() < 0.5 ? 'x' : 'z', line = -450 + 100 * Math.floor(Math.random() * 10), a = -450 + 100 * Math.floor(Math.random() * 9), s = 20 + Math.random() * 60; if (!hasRoad(axis, line, a)) continue; const x = axis === 'x' ? a + s : line, z = axis === 'z' ? a + s : line, D = Math.hypot(x - f.x, z - f.z); if (D < 85 || D > 145 || g.fleet.cars.some((o) => o.mode !== 'parked' && Math.hypot(o.pos.x - x, o.pos.z - z) < 12)) continue; if (D < 110 && g.fwd && (x - g.camera.position.x) * g.fwd.x + (z - g.camera.position.z) * g.fwd.z > 0 && this.sb.combat.clearLine({ x, y: 1.5, z }, g.camera.position)) continue;
+    const g = this.g, f = this.known; for (let t = 0; t < 40; t++) { const axis = Math.random() < 0.5 ? 'x' : 'z', line = -HALF + 100 * Math.floor(Math.random() * (REACH * 2 + 2)), a = -HALF + 100 * Math.floor(Math.random() * (REACH * 2 + 1)), s = 20 + Math.random() * 60; if (!hasRoad(axis, line, a)) continue; const x = axis === 'x' ? a + s : line, z = axis === 'z' ? a + s : line, D = Math.hypot(x - f.x, z - f.z); if (D < 85 || D > 145 || g.fleet.cars.some((o) => o.mode !== 'parked' && Math.hypot(o.pos.x - x, o.pos.z - z) < 12)) continue; if (D < 110 && g.fwd && (x - g.camera.position.x) * g.fwd.x + (z - g.camera.position.z) * g.fwd.z > 0 && this.sb.combat.clearLine({ x, y: 1.5, z }, g.camera.position)) continue;
       const dir = (axis === 'x' ? f.x - x : f.z - z) > 0 ? 1 : -1, yaw = axis === 'x' ? (dir > 0 ? -Math.PI / 2 : Math.PI / 2) : dir > 0 ? Math.PI : 0, off = 1.8, c = g.fleet.add(kind, x + (axis === 'z' ? -dir * off : 0), 0.05, z + (axis === 'x' ? dir * off : 0), yaw, 'parked'); this.chase(c, 14); return c; } return null;
   }
   /** Hands a car to an officer behind a real wheel: the same engine, tyres and brakes the player has. */
@@ -99,7 +99,7 @@ export class Police {
   }
   /** Two cars across the street ahead, with officers behind them. */
   roadblock() {
-    const g = this.g, c = g.car; if (!c || Math.abs(c.drive.speed) < 13) return; const v = c.drive.body.linvel(), x = Math.abs(v.x) > Math.abs(v.z), dir = Math.sign(x ? v.x : v.z), line = 50 + 100 * Math.round(((x ? c.pos.z : c.pos.x) - 50) / 100); if (Math.abs(line - (x ? c.pos.z : c.pos.x)) > 9) return; const at = (x ? c.pos.x : c.pos.z) + dir * 115, seg = Math.floor((at + 450) / 100) * 100 - 450; if (Math.abs(at) > 440 || !hasRoad(x ? 'x' : 'z', line, seg) || at - seg < 14 || at - seg > 86) return;
+    const g = this.g, c = g.car; if (!c || Math.abs(c.drive.speed) < 13) return; const v = c.drive.body.linvel(), x = Math.abs(v.x) > Math.abs(v.z), dir = Math.sign(x ? v.x : v.z), line = 50 + 100 * Math.round(((x ? c.pos.z : c.pos.x) - 50) / 100); if (Math.abs(line - (x ? c.pos.z : c.pos.x)) > 9) return; const at = (x ? c.pos.x : c.pos.z) + dir * 115, seg = Math.floor((at + HALF) / 100) * 100 - HALF; if (Math.abs(at) > 440 || !hasRoad(x ? 'x' : 'z', line, seg) || at - seg < 14 || at - seg > 86) return;
     for (const k of [-1, 1]) { const px = x ? at : line + k * 3.1, pz = x ? line + k * 3.1 : at; if (g.fleet.cars.some((o) => Math.hypot(o.pos.x - px, o.pos.z - pz) < 5)) return; } const made = []; for (const k of [-1, 1]) { const px = x ? at : line + k * 3.1, pz = x ? line + k * 3.1 : at, car = g.fleet.add('police', px, 0.05, pz, (x ? 0 : Math.PI / 2) + k * 0.22, 'parked'); car.siren = true; car.stray = true; car.block = true; car.crew = []; made.push(car); const p = g.people.make(k > 0 ? 'c1' : 'c2'), ox = x ? dir * 2.6 : k * 1, oz = x ? k * 1 : dir * 2.6; p.hp = 110; this.deploy(p, px + ox, pz + oz, null); } this.blocks.push(...made); this.blockT = 26;
   }
 

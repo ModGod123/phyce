@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { PART, partGeometry } from './carmesh.js';
 
-export const NX = 5, NY = 4, NZ = 9, NN = NX * NY * NZ, SLOTS = 40, TW = NN + 1;
-export const crashDefaults = () => ({ on: true, soft: 1, resist: 1, elastic: 0.12, spread: 1, fragile: 1, glass: true, parts: true, wheels: true, engine: true, fire: true });
-export const CRASH_RANGES = { soft: [0.2, 3], resist: [0.2, 4], elastic: [0, 1], spread: [0.5, 2.5], fragile: [0.2, 4] };
-export const CRASH_PRESETS = { Realistic: {}, 'Glass cannon': { soft: 1.7, resist: 0.7, fragile: 3 }, Tank: { soft: 0.35, resist: 3.2, fragile: 0.35 }, Jelly: { soft: 2.2, resist: 0.5, elastic: 0.92, spread: 1.9, parts: false, wheels: false, fire: false }, 'Paper car': { soft: 3, resist: 0.3, fragile: 4, spread: 1.4 } };
+import { LAT } from '../core/lattice.js';
+export const [NX, NY, NZ] = LAT, NN = NX * NY * NZ, SLOTS = 40, TW = NN + 1;
+export const crashDefaults = () => ({ on: true, soft: 1, resist: 1, elastic: 0.12, spread: 1, fragile: 1, glass: true, parts: true, wheels: true, engine: true, fire: true, crease: 1, shove: 1, hurt: 1, sparks: 1, cabin: 0.4 });
+export const CRASH_RANGES = { soft: [0.2, 3], resist: [0.2, 4], elastic: [0, 1], spread: [0.5, 2.5], fragile: [0.2, 4], crease: [0, 2.5], shove: [0.2, 4], hurt: [0, 3], sparks: [0, 3], cabin: [0.05, 1.2] };
+export const CRASH_PRESETS = { Realistic: {}, 'Glass cannon': { soft: 1.7, resist: 0.7, fragile: 3 }, Tank: { soft: 0.35, resist: 3.2, fragile: 0.35 }, 'Demolition derby': { soft: 1.2, resist: 1.4, fragile: 0.7, shove: 1.6, hurt: 0.25, fire: false, sparks: 2 }, Jelly: { crease: 0, soft: 2.2, resist: 0.5, elastic: 0.92, spread: 1.9, parts: false, wheels: false, fire: false }, 'Paper car': { soft: 3, resist: 0.3, fragile: 4, spread: 1.4 } };
 
 const idx = (i, j, k) => k * NX * NY + j * NX + i, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const BEAMS = []; for (let k = 0; k < NZ; k++) for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) for (const [a, b, c] of [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 0], [1, -1, 0], [0, 1, 1], [0, 1, -1], [1, 0, 1], [1, 0, -1]]) { const x = i + a, y = j + b, z = k + c; if (x >= 0 && x < NX && y >= 0 && y < NY && z >= 0 && z < NZ) BEAMS.push(idx(i, j, k), idx(x, y, z)); }
@@ -14,7 +15,7 @@ const unrot = (q, x, y, z, o = {}) => rot({ x: -q.x, y: -q.y, z: -q.z, w: q.w },
 /** A cage of nodes joined by beams that fills the car. Beams stretched past their limit stay bent; the car's skin follows the cage. */
 export class Lattice {
   constructor(s) {
-    this.h = [s.W / 2, s.H, s.L / 2]; this.r0 = new Float32Array(NN * 3); this.stiff = new Float32Array(NN); for (let k = 0; k < NZ; k++) for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const n = idx(i, j, k); this.r0.set([(i / (NX - 1) * 2 - 1) * this.h[0], j / (NY - 1) * this.h[1], (k / (NZ - 1) * 2 - 1) * this.h[2]], n * 3); this.stiff[n] = k > 2 && k < 7 ? 0.45 : 1; } // the passenger cell is stronger than nose and tail
+    this.h = [s.W / 2, s.H, s.L / 2]; this.r0 = new Float32Array(NN * 3); this.stiff = new Float32Array(NN); for (let k = 0; k < NZ; k++) for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const n = idx(i, j, k); this.r0.set([(i / (NX - 1) * 2 - 1) * this.h[0], j / (NY - 1) * this.h[1], (k / (NZ - 1) * 2 - 1) * this.h[2]], n * 3); const z = Math.abs((k / (NZ - 1)) * 2 - 1); this.stiff[n] = z < 0.5 ? 0.4 : 1; } // the passenger cell is stronger than nose and tail
     this.rest = this.r0.slice(); this.pos = this.r0.slice(); this.vel = new Float32Array(NN * 3); const B = BEAMS.length / 2; this.len = new Float32Array(B); for (let b = 0; b < B; b++) this.len[b] = this.dist(BEAMS[b * 2] * 3, BEAMS[b * 2 + 1] * 3); this.active = 0; this.total = 0;
   }
   dist(a, b) { const p = this.pos; return Math.hypot(p[a] - p[b], p[a + 1] - p[b + 1], p[a + 2] - p[b + 2]); }
@@ -24,12 +25,12 @@ export class Lattice {
     for (let c = 0; c < 8; c++) { const w = (c & 1 ? fx : 1 - fx) * (c & 2 ? fy : 1 - fy) * (c & 4 ? fz : 1 - fz), n = idx(i + (c & 1), j + ((c >> 1) & 1), k + (c >> 2)) * 3; for (let a = 0; a < 3; a++) o[a] += w * (this.pos[n + a] - this.r0[n + a]); } return o;
   }
   push(x, y, z, dx, dy, dz, r) {
-    const p = this.pos, R = 1 / (r * r); for (let n = 0; n < NN; n++) { const a = n * 3, ex = p[a] - x, ey = p[a + 1] - y, ez = p[a + 2] - z, w = Math.exp(-(ex * ex + ey * ey + ez * ez) * R) * this.stiff[n]; if (w < 0.01) continue; p[a] += dx * w; p[a + 1] += dy * w; p[a + 2] += dz * w; } this.active = 0.8;
+    const p = this.pos, R = 1 / (r * r); for (let n = 0; n < NN; n++) { const a = n * 3, ex = p[a] - x, ey = p[a + 1] - y, ez = p[a + 2] - z, w = Math.exp(-(ex * ex + ey * ey + ez * ez) * R) * (this.stiff[n] < 1 ? this.keep ?? 0.4 : 1); if (w < 0.01) continue; p[a] += dx * w; p[a + 1] += dy * w; p[a + 2] += dz * w; } this.active = 0.8;
   }
   step(dt, cfg) {
-    if (this.active <= 0) return false; this.active -= dt; const { pos: p, vel: v, rest: r, r0, len } = this, el = cfg.elastic, damp = Math.exp(-dt * (16 - 14.5 * el)), K = 260 + 500 * el; if (el > 0.5) this.active = Math.max(this.active, 0);
+    if (this.active <= 0) return false; this.active -= dt; this.keep = cfg.cabin; const { pos: p, vel: v, rest: r, r0, len } = this, el = cfg.elastic, damp = Math.exp(-dt * (16 - 14.5 * el)), K = 260 + 500 * el; if (el > 0.5) this.active = Math.max(this.active, 0);
     for (let a = 0; a < NN * 3; a++) { v[a] = (v[a] + (r[a] - p[a]) * K * dt) * damp; p[a] += v[a] * dt; }
-    for (let it = 0; it < 2; it++) for (let b = 0; b < len.length; b++) { const A = BEAMS[b * 2] * 3, B = BEAMS[b * 2 + 1] * 3, dx = p[B] - p[A], dy = p[B + 1] - p[A + 1], dz = p[B + 2] - p[A + 2], d = Math.hypot(dx, dy, dz) || 1e-5, e = d - len[b], c = (e / d) * 0.22; p[A] += dx * c; p[A + 1] += dy * c; p[A + 2] += dz * c; p[B] -= dx * c; p[B + 1] -= dy * c; p[B + 2] -= dz * c; if (it && Math.abs(e) > len[b] * 0.03) len[b] += e * 0.6 * (1 - el); }
+    for (let it = 0; it < 3; it++) for (let b = 0; b < len.length; b++) { const A = BEAMS[b * 2] * 3, B = BEAMS[b * 2 + 1] * 3, dx = p[B] - p[A], dy = p[B + 1] - p[A + 1], dz = p[B + 2] - p[A + 2], d = Math.hypot(dx, dy, dz) || 1e-5, e = d - len[b], c = (e / d) * 0.22; p[A] += dx * c; p[A + 1] += dy * c; p[A + 2] += dz * c; p[B] -= dx * c; p[B + 1] -= dy * c; p[B + 2] -= dz * c; if (it > 1 && Math.abs(e) > len[b] * 0.03) len[b] += e * 0.6 * (1 - el); }
     let tot = 0; const lim = [this.h[0] * 0.8, this.h[1] * 0.55, this.h[2] * 0.62], keep = (1 - el) * 0.8; for (let a = 0; a < NN * 3; a++) { const l = lim[a % 3]; p[a] = clamp(p[a], r0[a] - l, r0[a] + l); const d = p[a] - r[a]; if (Math.abs(d) > 0.006) r[a] += d * keep; tot += Math.abs(p[a] - r0[a]); } this.total = tot / NN; return true;
   }
 }
@@ -53,7 +54,7 @@ export class DamageSystem {
 
   /** Runs every physics step for the driven car. Its skin gives way against what it hits and pushes back with a crush force, so a crash takes time and distance like a real one. */
   contact(c, dt, carOf) {
-    const cfg = this.cfg, b = c.drive.body, v = b.linvel(), sp = Math.hypot(v.x, v.y, v.z); if (!cfg.on || (sp < 0.35 && !(c.dmg?.lat.active > 0))) return; const { R, world } = this.p, s = c.spec, p = b.translation(), q = b.rotation(), h0 = s.clear + 0.24, cy = (s.H + h0) / 2, o = rot(q, 0, cy, 0);
+    const cfg = this.cfg, b = c.drive.body; if (c.dmg) c.dmg.lat.keep = cfg.cabin; const v = b.linvel(), sp = Math.hypot(v.x, v.y, v.z); if (!cfg.on || (sp < 0.35 && !(c.dmg?.lat.active > 0))) return; const { R, world } = this.p, s = c.spec, p = b.translation(), q = b.rotation(), h0 = s.clear + 0.24, cy = (s.H + h0) / 2, o = rot(q, 0, cy, 0);
     if (!world.intersectionWithShape({ x: p.x + o.x, y: p.y + o.y, z: p.z + o.z }, q, (c.box ||= new R.Cuboid(s.W / 2 + 0.08, (s.H - h0) / 2, s.L / 2 + 0.1)), undefined, undefined, undefined, b)) return;
     const w = b.angvel(), com = b.worldCom(), hits = [], l = c.dmg?.lat, tmp = [0, 0, 0];
     for (const [a, y, z] of SKIN) { let lx = a * s.W / 2, ly = y * s.H, lz = z * s.L / 2; if (l) { l.disp(lx, ly, lz, tmp); lx += tmp[0]; ly += tmp[1]; lz += tmp[2]; } const wp = rot(q, lx, ly, lz); wp.x += p.x; wp.y += p.y; wp.z += p.z; const pr = world.projectPoint(wp, false, undefined, undefined, undefined, b); if (!pr?.isInside) continue; const nx = pr.point.x - wp.x, ny = pr.point.y - wp.y, nz = pr.point.z - wp.z, d = Math.hypot(nx, ny, nz); if (d < 1e-4 || d > 1.2) continue; hits.push({ lx, ly, lz, wp, d, n: { x: nx / d, y: ny / d, z: nz / d }, col: pr.collider }); }
@@ -64,7 +65,7 @@ export class DamageSystem {
       const rx = k.wp.x - com.x, ry = k.wp.y - com.y, rz = k.wp.z - com.z, { car: other, body: ob } = seen.get(k.owner), dyn = ob?.isDynamic(), ov = ob ? ob.linvel() : { x: 0, y: 0, z: 0 }, pv = { x: v.x + w.y * rz - w.z * ry - ov.x, y: v.y + w.z * rx - w.x * rz - ov.y, z: v.z + w.x * ry - w.y * rx - ov.z }, close = -(pv.x * k.n.x + pv.y * k.n.y + pv.z * k.n.z);
       let give = 1; if (other) { give = 0.55; this.hitCar(other, k, Math.min(k.d, 0.3) * 0.75, close); }
       if (close > worst) { worst = close; at = k; } const n = unrot(q, k.n.x, k.n.y, k.n.z), D = Math.min(k.d, 0.35) * give * cfg.soft; if (close > 0.9 || k.d > 0.04) m.lat.push(k.lx, k.ly, k.lz, n.x * D, n.y * D, n.z * D, 0.44 * cfg.spread);
-      if (close <= 0) continue; const J = Math.min(s.mass * 9.5 * cfg.resist * dt, close * share * 1.1), tx = pv.x + k.n.x * close, ty = pv.y + k.n.y * close, tz = pv.z + k.n.z * close, tl = Math.hypot(tx, ty, tz) || 1, F = Math.min(J * 0.35, tl * share * 0.3) / tl; b.applyImpulseAtPoint({ x: k.n.x * J - tx * F, y: (k.n.y * J - ty * F) * 0.6, z: k.n.z * J - tz * F }, k.wp, true); if (dyn) ob.applyImpulseAtPoint({ x: -k.n.x * J, y: -k.n.y * J * 0.4, z: -k.n.z * J }, k.wp, true);
+      if (close <= 0) continue; const J = Math.min(s.mass * 9.5 * cfg.resist * dt, close * share * 1.1), tx = pv.x + k.n.x * close, ty = pv.y + k.n.y * close, tz = pv.z + k.n.z * close, tl = Math.hypot(tx, ty, tz) || 1, F = Math.min(J * 0.35, tl * share * 0.3) / tl; b.applyImpulseAtPoint({ x: k.n.x * J - tx * F, y: (k.n.y * J - ty * F) * 0.6, z: k.n.z * J - tz * F }, k.wp, true); if (dyn) { const T = J * cfg.shove; ob.applyImpulseAtPoint({ x: -k.n.x * T, y: -k.n.y * T * 0.4, z: -k.n.z * T }, k.wp, true); }
     }
     if (worst > 2 && at) { m.hits = Math.max(m.hits, worst); this.fx.scrape(at.wp, worst, at.n); this.wear(c, worst); }
   }

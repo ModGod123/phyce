@@ -1,14 +1,17 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Drive } from './drive.js';
+import { HALF } from '../world/layout.js';
 
 export const STEP = 1 / 120;
 const E = new THREE.Euler(), Q = new THREE.Quaternion();
 
 export async function createPhysics(colliders, ramps) {
   await RAPIER.init(); const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 }); world.timestep = STEP;
+  // Rapier halts for good on a ray with no direction, so such rays simply hit nothing.
+  for (const k of ['castRay', 'castRayAndGetNormal']) { const cast = world[k]; world[k] = (r, ...a) => (r.dir.x ** 2 + r.dir.y ** 2 + r.dir.z ** 2 > 1e-9 && Number.isFinite(r.origin.x + r.origin.y + r.origin.z) ? cast.call(world, r, ...a) : null); }
   const fixed = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
-  world.createCollider(RAPIER.ColliderDesc.cuboid(480, 1, 480).setTranslation(0, -1, 0).setFriction(0.8), fixed);
+  world.createCollider(RAPIER.ColliderDesc.cuboid(HALF + 30, 1, HALF + 30).setTranslation(0, -1, 0).setFriction(0.8), fixed);
   // Only the city blocks around the player exist in physics; Rapier re-indexes every collider on every step, so the rest would be wasted work.
   const cells = new Map(), live = new Map(), key = (x, z) => Math.round(x / 100) + ',' + Math.round(z / 100); const put = (c) => { if (Math.max(c.w, c.d) > 120) make(c); else { const k = key(c.x, c.z); cells.has(k) ? cells.get(k).push(c) : cells.set(k, [c]); } };
   const make = (c) => { const d = RAPIER.ColliderDesc.cuboid(c.w / 2, c.h / 2, c.d / 2); if (c.pitch) { Q.setFromEuler(E.set(c.pitch, 0, 0)); d.setTranslation(c.x, c.y, c.z).setRotation(Q).setFriction(0.7); } else d.setTranslation(c.x, c.y + c.h / 2, c.z).setFriction(0.5); return world.createCollider(d, fixed); };
@@ -33,7 +36,7 @@ export class Walker {
     const acc = (this.grounded ? (k > 0 ? 15 : 19) : 4.5) * dt * Math.max(1, this.mul), dx = tx - this.vel.x, dz = tz - this.vel.z, dl = Math.hypot(dx, dz); if (dl > acc) { this.vel.x += (dx / dl) * acc; this.vel.z += (dz / dl) * acc; } else { this.vel.x = tx; this.vel.z = tz; }
     this.coyote = this.grounded ? 0.12 : this.coyote - dt; if (inp.jump && this.coyote > 0) { this.vel.y = 4.7 * Math.sqrt(this.leap); this.coyote = 0; this.grounded = false; this.jumped = true; } else if (this.grounded && this.vel.y < 0) this.vel.y = -1.2; else this.vel.y -= 13.5 * this.grav * dt;
     if (this.vel.y > 0) this.cc.disableSnapToGround(); else this.cc.enableSnapToGround(0.35);
-    this.cc.computeColliderMovement(this.col, { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt }, this.R.QueryFilterFlags.EXCLUDE_SENSORS); const m = this.cc.computedMovement(), was = this.grounded, vy = this.vel.y; this.grounded = this.cc.computedGrounded() && this.vel.y <= 0.01; if (this.grounded && !was) this.landed = Math.min(1, -vy / 8);
+    this.cc.computeColliderMovement(this.col, { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt }, this.R.QueryFilterFlags.EXCLUDE_SENSORS); const m = this.cc.computedMovement(), was = this.grounded, vy = this.vel.y; this.grounded = this.cc.computedGrounded() && this.vel.y <= 0.01; if (this.grounded && !was) { this.landed = Math.min(1, -vy / 8); this.fell = Math.max(this.fell || 0, -vy); }
     this.prev.copy(this.pos); this.pos.x += m.x; this.pos.y += m.y; this.pos.z += m.z; if (!this.grounded && this.vel.y > 0 && m.y < this.vel.y * dt * 0.3) this.vel.y = 0; if (Math.abs(m.x) < Math.abs(this.vel.x * dt) * 0.3) this.vel.x *= 0.7; if (Math.abs(m.z) < Math.abs(this.vel.z * dt) * 0.3) this.vel.z *= 0.7;
     // Kerbs and stairs: when something low blocks the way, step onto it if there's room to stand.
     const sp = Math.hypot(this.vel.x, this.vel.z); if (was && k > 0 && Math.hypot(m.x, m.z) < 0.6 * Math.hypot(tx, tz) * Math.min(dt, 0.02)) {
@@ -49,7 +52,7 @@ export class CarBodies {
   constructor(phys, fleet) { this.p = phys; this.fleet = fleet; this.live = new Map(); this.byHandle = new Map(); this.damage = null; }
   make(c) {
     const { R, world } = this.p, s = c.spec, kin = c.mode === 'traffic', d = (kin ? R.RigidBodyDesc.kinematicPositionBased() : R.RigidBodyDesc.dynamic().setLinearDamping(1.1).setAngularDamping(1.6)).setTranslation(c.pos.x, c.pos.y, c.pos.z).setRotation(c.quat); const body = world.createRigidBody(d); if (!kin) body.sleep();
-    const [fr, re] = this.damage?.short(c) || [0, 0], col = world.createCollider(R.ColliderDesc.cuboid(s.W / 2 - 0.02 - Math.min(0.12, (fr + re) * 0.15), (s.belt - 0.06) / 2, s.L / 2 - 0.03 - (fr + re) / 2).setTranslation(0, (s.belt + 0.02) / 2, (fr - re) / 2).setFriction(0.75).setMass(s.mass).setRestitution(0.1), body); const top = world.createCollider(R.ColliderDesc.cuboid(s.W * 0.38, (s.H - s.belt) / 2, (s.rr - s.rf) / 2 + 0.2).setTranslation(0, (s.H + s.belt) / 2, (s.rr + s.rf) / 2).setMass(1), body); const e = { body, col, top, kin }; this.live.set(c, e); this.byHandle.set(body.handle, c); c.lv = null; return e;
+    const [fr, re] = this.damage?.short(c) || [0, 0], col = world.createCollider(R.ColliderDesc.cuboid(s.W / 2 - 0.02 - Math.min(0.12, (fr + re) * 0.15), (s.belt - 0.06) / 2, s.L / 2 - 0.03 - (fr + re) / 2).setTranslation(0, (s.belt + 0.02) / 2, (fr - re) / 2).setFriction(0.75).setMass(s.mass).setRestitution(0.1), body); const top = world.createCollider(R.ColliderDesc.cuboid(s.W * 0.38, (s.H - s.belt) / 2, (s.rr - s.rf) / 2 + 0.2).setTranslation(0, (s.H + s.belt) / 2, (s.rr + s.rf) / 2).setMass(1), body); if (s.cargo) { const [z0, z1, w, h] = s.cargo; world.createCollider(R.ColliderDesc.cuboid(w / 2 - 0.03, h / 2, (z1 - z0) / 2 - 0.03).setTranslation(0, s.deck + h / 2, (z0 + z1) / 2).setMass(1), body); } const e = { body, col, top, kin }; this.live.set(c, e); this.byHandle.set(body.handle, c); c.lv = null; return e;
   }
   drop(c) { const e = this.live.get(c); if (e) { this.byHandle.delete(e.body.handle); this.p.world.removeRigidBody(e.body); this.live.delete(c); } }
   update(focus) {
