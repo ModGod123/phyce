@@ -10,7 +10,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.Mat
 // Trouble adds up; these totals are where each star starts.
 export const STEPS = [0, 1, 3, 7, 14, 26];
 // What each crime adds, and the fewest stars it brings once somebody has told the police.
-export const CRIMES = { gunfire: [0.4, 1], assault: [0.7, 1], shooting: [1.4, 1], killing: [2, 2], runover: [1.2, 1], carjack: [0.8, 1], blast: [2.5, 2], cop: [2, 2], copkill: [4, 3], heli: [9, 4] };
+export const CRIMES = { gunfire: [0.4, 1], assault: [0.7, 1], shooting: [1.4, 1], killing: [2, 2], runover: [1.2, 1], carjack: [0.8, 1], dealing: [0.4, 1], blast: [2.5, 2], cop: [2, 2], copkill: [4, 3], heli: [9, 4] };
 const COOL = [0, 14, 20, 28, 38, 50], CARS_OUT = [0, 1, 2, 3, 4, 5];
 /** How many stars a total is worth. */
 export const starsFor = (heat) => { let s = 0; while (s < 5 && heat >= STEPS[s + 1]) s++; return s; };
@@ -28,7 +28,7 @@ export class Police {
   /** Something illegal happened at `at`. Nobody comes unless it was seen: by an officer at once, by a passer-by after a phone call. */
   crime(kind, at) {
     if (!this.on || this.sb.out) return; const [add, min] = CRIMES[kind], g = this.g, near = (p, r) => p.hp > 0 && !p.gone && !p.rag && Math.hypot(p.pos.x - at.x, p.pos.z - at.z) < r, cop = this.cops().some((p) => near(p, 70)) || this.cars.some((c) => c.pos.distanceTo(at) < 70) || g.fleet.cars.some((c) => c.type === 'police' && c.mode === 'traffic' && c.crew?.some((p) => p.hp > 0) && c.pos.distanceTo(at) < 55);
-    if (this.stars > 0 || cop || kind === 'cop' || kind === 'copkill' || kind === 'blast') { this.raise(add, min); return; } const w = (g.people.active || []).find((p) => !p.mind && near(p, kind === 'gunfire' ? 60 : 32)); if (w && !this.calls.some((c) => c.kind === kind)) { this.calls.push({ kind, t: 2.5 + Math.random() * 3.5, by: w, add, min }); w.phone = 0; }
+    if (this.stars > 0 || cop || kind === 'cop' || kind === 'copkill' || kind === 'blast') { this.raise(add, min); return; } if (kind === 'dealing') return; const w = (g.people.active || []).find((p) => !p.mind && near(p, kind === 'gunfire' ? 60 : 32)); if (w && !this.calls.some((c) => c.kind === kind)) { this.calls.push({ kind, t: 2.5 + Math.random() * 3.5, by: w, add, min }); w.phone = 0; }
   }
   raise(add, min) { const was = this.stars; this.heat = Math.max(this.heat + add, STEPS[min]); this.stars = starsFor(this.heat); this.known.copy(this.g.focus); this.lost = 0; if (this.stars > was) { this.g.emit('stars', this.stars); this.next = Math.min(this.next, was ? 1.5 : 3); } }
   set(n) { if (!n) { this.clear(); return; } this.heat = STEPS[n]; this.stars = n; this.known.copy(this.g.focus); this.lost = 0; this.next = 0; this.g.emit('stars', n); }

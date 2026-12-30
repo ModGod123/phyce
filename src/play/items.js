@@ -5,6 +5,7 @@ import { gunParts, isGun, CLUBS } from './gunmesh.js';
 import { defaults } from '../trip/effects.js';
 import { goods } from './goods.js';
 import { cleanMods, fitted, MODES } from './mods.js';
+import { BATTERIES, cleanYarts, yartGeometry } from './yart.js';
 const cleanModes = (raw) => Object.fromEntries(Object.entries(raw && typeof raw === 'object' ? raw : {}).filter(([id, m]) => MODES[id]?.includes(m)));
 
 // Guns: view / ads = where the grip sits in front of the eyes from the hip and when aiming; sight = [x, y] of the sight line; off = where the other hand holds;
@@ -42,6 +43,9 @@ export const ITEMS = {
   blunt: { name: 'Blunt', cls: 'smoke', puffs: 6, len: 0.115, r: 0.0085 },
   cigar: { name: 'Cigar', cls: 'smoke', sub: 'cigarette', gain: 1.6, puffs: 9, len: 0.135, r: 0.0092, about: 'A long, slow smoke' },
   vape: { name: 'Vape', cls: 'smoke', sub: 'cigarette', gain: 0.8, forever: true, cloud: 2.4, puffs: 1, len: 0.1, r: 0.011, note: 'Never runs out', about: 'Huge sweet clouds' },
+  yart: { name: 'Yart, box battery', cls: 'smoke', sub: 'joint', yart: true, forever: true, puffs: 1, len: 0.117, r: 0.012, about: 'A slim block with a fire button, a screen and a key each way for the heat. Screw a weed cart into the top' },
+  yartpen: { name: 'Yart, pen battery', cls: 'smoke', sub: 'joint', yart: true, forever: true, puffs: 1, len: 0.1385, r: 0.0058, about: 'A slim tube with one button. Screw a weed cart into the top and click for a pull' },
+  cart: { name: 'Weed cart', cls: 'cart', len: 0.055, r: 0.0055, about: 'A glass cart of oil. It has the effects of the strain it was made from' },
   pipe: { name: 'Glass pipe', cls: 'smoke', sub: 'joint', gain: 0.4, forever: true, puffs: 1, len: 0.1, r: 0.012, note: 'Never runs out', about: 'One small bowl at a time' },
   papers: { name: 'Rolling kit', cls: 'roll', note: 'Rolls a fresh joint', about: 'Papers, tray and enough for a joint each time' },
   bong: { name: 'Bong', cls: 'bong', sub: 'joint', dose: 0.42, note: 'Never runs out' },
@@ -87,13 +91,13 @@ export const ITEMS = {
 export const single = (d) => d.cls === 'gun' || d.cls === 'bong' || d.cls === 'melee' || d.cls === 'roll' || !!d.forever;
 export const ORDER = Object.keys(ITEMS).filter((id) => id !== 'fists');
 // Pockets: the first nine cells are the slots on screen, keys 1 to 9; the rest is the bag. Each kind of item takes one cell.
-export const HOT = 9, CELLS = 72;
-export const invDefaults = () => ({ sel: 0, cells: Array(CELLS).fill(null), have: {}, mag: {}, ammo: {}, mods: {}, mode: {}, open: {} });
+export const HOT = 9, CELLS = 81;
+export const invDefaults = () => ({ sel: 0, cells: Array(CELLS).fill(null), have: {}, mag: {}, ammo: {}, mods: {}, mode: {}, open: {}, carts: [], yarts: {} });
 /** Gives an item a cell if it has none yet: the chosen empty slot, then any slot, then the bag. */
 export function stow(inv, id) { if (inv.cells.includes(id)) return true; const i = inv.cells[inv.sel] === null ? inv.sel : inv.cells.indexOf(null); if (i < 0) return false; inv.cells[i] = id; return true; }
 export function cleanInv(raw) {
   const o = Object.assign(invDefaults(), { mods: cleanMods(raw?.mods), mode: cleanModes(raw?.mode) }), n = (v, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(0, Math.floor(v))) : 0); for (const id of ORDER) { const k = n(raw?.have?.[id], 999); if (!k) continue; o.have[id] = single(ITEMS[id]) ? 1 : k; if (ITEMS[id].cls === 'gun') { o.mag[id] = n(raw.mag?.[id], fitted(id, o.mods[id]).mag); o.ammo[id] = n(raw.ammo?.[id], 9999); } }
-  if (Array.isArray(raw?.cells)) raw.cells.slice(0, CELLS).forEach((id, i) => { if (o.have[id] && !o.cells.includes(id)) o.cells[i] = id; }); for (const id of ORDER) if (o.have[id]) stow(o, id); const old = o.cells.indexOf(raw?.held); o.sel = Number.isInteger(raw?.sel) ? Math.min(HOT - 1, Math.max(0, raw.sel)) : old >= 0 && old < HOT ? old : 0; for (const id of ORDER) if (ITEMS[id].cls === 'meal' && o.have[id]) { const k = n(raw?.open?.[id], BITES); if (k) o.open[id] = k; } if (Array.isArray(raw?.rolled)) o.rolled = raw.rolled.filter((r) => (r?.id === 'joint' || r?.id === 'blunt') && FLOWERS[r.strain]).slice(0, 60).map((r) => ({ id: r.id, strain: r.strain, q: Math.min(1, Math.max(0, +r.q || 0)), puffs: Math.min(12, Math.max(1, Math.round(+r.puffs || 5))), tight: +r.tight || 0.9, seal: Number.isFinite(+r.seal) ? +r.seal : 1 })); return o;
+  cleanYarts(raw, o); if (Array.isArray(raw?.cells)) raw.cells.slice(0, CELLS).forEach((id, i) => { if (o.have[id] && !o.cells.includes(id)) o.cells[i] = id; }); for (const id of ORDER) if (o.have[id]) stow(o, id); const old = o.cells.indexOf(raw?.held); o.sel = Number.isInteger(raw?.sel) ? Math.min(HOT - 1, Math.max(0, raw.sel)) : old >= 0 && old < HOT ? old : 0; for (const id of ORDER) if (ITEMS[id].cls === 'meal' && o.have[id]) { const k = n(raw?.open?.[id], BITES); if (k) o.open[id] = k; } if (Array.isArray(raw?.rolled)) o.rolled = raw.rolled.filter((r) => (r?.id === 'joint' || r?.id === 'blunt') && FLOWERS[r.strain]).slice(0, 60).map((r) => ({ id: r.id, strain: r.strain, q: Math.min(1, Math.max(0, +r.q || 0)), puffs: Math.min(12, Math.max(1, Math.round(+r.puffs || 5))), tight: +r.tight || 0.9, seal: Number.isFinite(+r.seal) ? +r.seal : 1 })); return o;
 }
 
 // ── What each substance does. fx uses the hallucination engine; on / hold / off are seconds of game time, shortened from hours.
@@ -175,7 +179,7 @@ const bright = { color: '#8d9396', metal: 1, rough: 0.25 };
 export function itemGeometry(id) {
   if (isGun(id)) return mergeGeometries(Object.entries(gunParts(id)).filter(([k]) => id !== 'revolver' || k !== 'mag').map(([, p]) => p).map(({ geo, at }) => geo.translate(...at)));
   if (CLUBS[id]) return CLUBS[id]();
-  if (ITEMS[id]?.cls === 'meal') return served(id); const made = goods(id); if (made) return made;
+  if (BATTERIES[id] || id === 'cart') return yartGeometry(id); if (ITEMS[id]?.cls === 'meal') return served(id); const made = goods(id); if (made) return made;
   const G = new Geo(), box = (m, x, y, z, w, h, d) => G.set(m).box(x, y - h / 2, z, w, h, d, { faces: 'nsewtb' }), tube = (m, a, b, r, r2 = r, n = 14) => G.set(m).tube(a, b, r, r2, n);
   if (id === 'grenade') { G.set({ color: '#3d4a2c', rough: 0.6 }).sphere(0, 0.02, 0, 0.034, 16, 1.2); for (let k = -1; k <= 1; k++) tube({ color: '#2c3620', rough: 0.7 }, [0, 0.02 + k * 0.016, 0], [0, 0.023 + k * 0.016, 0], 0.0355 - Math.abs(k) * 0.003, 0.0355 - Math.abs(k) * 0.003, 18); tube(bright, [0, 0.058, 0], [0, 0.076, 0], 0.012); box(bright, 0.01, 0.07, 0.022, 0.012, 0.006, 0.05); box(bright, 0.01, 0.045, 0.045, 0.012, 0.05, 0.004); for (let k = 0; k < 12; k++) { const a = (k / 12) * 6.2832, b = ((k + 1) / 12) * 6.2832; tube(bright, [-0.024 + Math.cos(a) * 0.012, 0.07 + Math.sin(a) * 0.012, 0], [-0.024 + Math.cos(b) * 0.012, 0.07 + Math.sin(b) * 0.012, 0], 0.0013, 0.0013, 4); } }
   else if (id === 'molotov') { const gl = { color: '#3f6b2f', rough: 0.06, metal: 0.35 }; tube(gl, [0, -0.09, 0], [0, 0.035, 0], 0.034, 0.034, 22); tube(gl, [0, 0.035, 0], [0, 0.075, 0], 0.034, 0.013, 22); tube(gl, [0, 0.075, 0], [0, 0.115, 0], 0.013, 0.0125, 16); tube({ color: '#e8dfc8', rough: 0.95 }, [0, -0.06, 0], [0, 0.01, 0], 0.0346, 0.0346, 22); tube({ color: '#c9b48a', rough: 1 }, [0, 0.11, 0], [0.012, 0.15, 0.004], 0.011, 0.008, 8); tube({ color: '#7a5a3a', rough: 1 }, [0.012, 0.15, 0.004], [0.026, 0.165, 0.01], 0.008, 0.004, 8); }

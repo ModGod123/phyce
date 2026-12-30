@@ -1,7 +1,7 @@
 // Plays Story Mode from the first line to both endings, doing whatever each goal asks for.
 import { open } from './harness.mjs';
 const only = process.argv[2], from = +process.argv[3] || 0, upto = +(process.argv[4] ?? 99), g = await open({ w: 640, h: 360, gfx: { scale: 0.4 } }), { page } = g; let bad = 0;
-await page.evaluate(async () => { phyce.settings.audio.master = 0; await phyce.audio.start(); phyce.settings.sandbox.gangs = false; phyce.settings.sandbox.police = true; });
+await page.evaluate(async () => { phyce.settings.audio.master = 0; phyce.audio.hit = phyce.audio.tone = (bus, f) => { if (!['city', 'vehicles', 'steps', 'music'].includes(bus) || !(f > 0)) throw new Error(`bad sound: ${bus} ${f}`); }; phyce.settings.sandbox.gangs = false; phyce.settings.sandbox.police = true; });
 for (const pick of only ? [+only] : [0, 1]) {
   const r = await page.evaluate(async ([pick, from, upto]) => {
     const P = phyce, s = P.story, H = P.home, sb = P.sb, log = [], seen = new Set(); P.saves.story = null; s.begin(from); const flush = () => new Promise((ok) => { const c = new MessageChannel(); c.port1.onmessage = ok; c.port2.postMessage(0); }), tp = (t) => { if (Math.hypot(P.focus.x - t.x, P.focus.z - t.z) < 1.4) return; if (P.car) P.leaveCar(true); P.phys.stream(t.x, t.z); P.walker.teleport(t.x + 0.9, H.at ? (H.at === 'room' ? 260.05 : H.at === 'liquor' ? 300.05 : 420.05) : 0.2, t.z + 0.6); }; let at = '', still = 0;

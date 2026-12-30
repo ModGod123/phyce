@@ -28,6 +28,7 @@ import { Forest } from './story/forest.js';
 import { ACTS } from './deal/acts.js';
 import { progress } from './story/progress.js';
 import { Dealer } from './deal/deal.js';
+import { offer } from './play/yart.js';
 import { buildDen } from './deal/den.js';
 import { cleanDeal } from './deal/goods.js';
 import { findRoute } from './world/route.js';
@@ -144,7 +145,7 @@ export class Game {
   get focus() { return this.car ? this.car.pos : this.walker.pos; }
   clearSpot(c) { for (const o of [...this.fleet.cars]) if (o !== c && o.pos.distanceTo(c.pos) < 5.4) { this.bodies.drop(o); if (o.mode === 'traffic') this.fleet.spawnTraffic(o, c.pos); else this.fleet.remove(o); } }
   prompt() {
-    if (this.car || this.sb.tumble.on) return null; if (this.forest.on) return this.story.on ? this.story.prompt(this.walker.pos) : this.forest.prompt(); const p = this.walker.pos, own = (this.story.on && this.story.prompt(p)) || this.home.prompt(p) || (p.x < BONG.x + 0.22 ? this.bong : this.table).prompt(p) || this.trade.prompt(p); if (own) return own; for (const i of this.city.interact) if (Math.hypot(p.x - i.x, p.z - i.z) < i.r && Math.abs(p.y - i.y) < 2) return { text: i.label, go: i.go || (() => this.fade(() => { this.phys.stream(i.to[0], i.to[2]); this.walker.teleport(...i.to); })) };
+    if (this.car || this.sb.tumble.on) return null; if (this.forest.on) return this.story.on ? this.story.prompt(this.walker.pos) : this.forest.prompt(); const p = this.walker.pos, own = (this.story.on && this.story.prompt(p)) || this.home.prompt(p) || (p.x < BONG.x + 0.22 ? this.bong : this.table).prompt(p) || this.trade.prompt(p) || offer(this); if (own) return own; for (const i of this.city.interact) if (Math.hypot(p.x - i.x, p.z - i.z) < i.r && Math.abs(p.y - i.y) < 2) return { text: i.label, go: i.go || (() => this.fade(() => { this.phys.stream(i.to[0], i.to[2]); this.walker.teleport(...i.to); })) };
     const w = this.people.wizards.find((o) => o.show && Math.hypot(p.x - o.pos.x, p.z - o.pos.z) < 2.7 && Math.abs(p.y - o.pos.y) < 2); if (w) return { text: w.rest > 0 ? 'Talk to the wizard' : 'Ask the wizard for a gift', go: () => this.sb.wizard(w) };
     const it = this.sb.guns.nearDrop(p); if (it) return { text: `Pick up ${ITEMS[it.id].name.toLowerCase()}${it.n > 1 ? ` (${it.n})` : ''}`, go: () => this.sb.guns.take(it) };
     const c = this.fleet.nearest(p, 3.4, (o) => !o.dmg?.dead && (o.mode !== 'traffic' || o.speed < 1.5)), taken = c?.crew?.some((q) => q.hp > 0), chat = this.sb.nerve.prompt(p); if (chat && (!c || chat.text !== 'Talk' || this.sb.nerve.near(p).pos.distanceTo(p) < 1.7)) return chat; return c ? { text: taken ? `Take the ${c.spec.name}` : `Drive the ${c.spec.name}`, go: () => this.enterCar(c) } : null;

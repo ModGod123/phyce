@@ -8,6 +8,7 @@ import { read } from '../src/ui/feed.js';
 import {CREW, DRIFTERS, PEOPLE, PRODUCTS, cleanDeal, crop, grow, mixIn, pittance, smell, verdict, worth} from '../src/deal/goods.js';
 import { gradeTrim, gradePress } from '../src/deal/table.js';
 import { ACTS } from '../src/deal/acts.js';
+import { cartPrice, fitCart, nextCart, pull, swapBattery } from '../src/play/yart.js';
 import { grade, total } from '../src/play/roll.js';
 import { grade as gradeBong, total as totalBong, harsh } from '../src/play/bong.js';
 import { Body, cleanInv, invDefaults, stow, subDefaults, SUBSTANCES, ITEMS, ORDER, HOT, itemGeometry, STRAINS } from '../src/play/items.js';
@@ -107,4 +108,12 @@ test('every flower is a different high', () => {
   assert.ok(at('lemon').feel.run > 1.2 && at('lemon').feel.leap > 1.5 && at('couch').feel.heal > 1 && at('couch').feel.run < 0.9 && at('static').feel.tough < 0.75 && at('hush').feel.quiet < 0.5);
   const does = { ogkush: 'steady', bluedream: 'float', sour: 'reload', northern: 'heal', widow: 'time', granddaddy: 'tough', durban: 'run', gold: 'pay', pineapple: 'fist', train: 'motor', maui: 'leap', haze: 'calm', cheese: 'food', glasseye: 'sight', tuesday: 'gun' }; for (const id in does) assert.ok(Math.abs(at(id).feel[does[id]] - plain.feel[does[id]]) > 0.2, id);
   const two = new Body(subDefaults()); two.take('joint', 0.3, 1, 'lemon'); two.take('joint', 0.3, 1, 'couch'); assert.equal(two.taken.length, 2, 'smoking two flowers keeps both');
+});
+test('carts and batteries: saves are checked, carts swap without being lost, and oil runs out', () => {
+  const inv = cleanInv({ have: { yart: 1, yartpen: 1, cart: 9 }, carts: [{ strain: 'ogkush', oil: 7 }, { strain: 'constructor', oil: 1 }, { strain: 'sour', oil: 0.5 }, { strain: 'sour', oil: 'x' }], yarts: { yart: { shell: 'toString', tip: 'gold', heat: 9, cart: { strain: 'widow', oil: 0.1 } } } });
+  assert.equal(inv.have.cart, 2); assert.deepEqual(inv.carts, [{ strain: 'ogkush', oil: 1 }, { strain: 'sour', oil: 0.5 }]); assert.deepEqual(inv.yarts.yart, { shell: 'black', tip: 'gold', heat: 1, puffs: 0, cart: { strain: 'widow', oil: 0.1 } }); assert.equal(inv.yarts.yartpen.cart, null); assert.ok(inv.cells.includes('cart'));
+  const G = { inv, g: { emit() {}, audio: { gunClick() {}, click() {} } }, sb: { dev: {} }, redress() {}, forget(id) { delete inv.have[id]; inv.cells[inv.cells.indexOf(id)] = null; } }, all = () => [inv.yarts.yart.cart, inv.yarts.yartpen.cart, ...inv.carts].filter(Boolean).map((c) => c.strain).sort().join();
+  const was = all(); fitCart(G, 'yart', 1); assert.equal(inv.yarts.yart.cart.strain, 'sour'); assert.equal(all(), was); swapBattery(G, 'yart', 'yartpen'); assert.equal(inv.yarts.yart.cart, null); assert.equal(inv.yarts.yartpen.cart.strain, 'sour'); assert.equal(all(), was); nextCart(G, 'yart'); assert.equal(all(), was); assert.equal(inv.have.cart, inv.carts.length);
+  let n = 0; while (inv.yarts.yartpen.cart && n < 99) { assert.ok(pull(G, 'yartpen') > 0); n++; } assert.equal(n, 10); assert.equal(pull(G, 'yartpen'), 0); assert.ok(cartPrice({ strain: 'sour', oil: 1 }) > cartPrice({ strain: 'sour', oil: 0.3 }));
+  for (const id of ['yart', 'yartpen', 'cart']) { const p = itemGeometry(id).attributes.position.array; assert.ok(p.length > 3000 && p.every(Number.isFinite), id); }
 });

@@ -1,7 +1,7 @@
 // Plays Dealer Mode from the telephone to both endings: grows, trims, presses, sells, fights and drives, doing whatever each goal asks for.
 import { open } from './harness.mjs';
 const only = process.argv[2], from = +process.argv[3] || 0, g = await open({ w: 640, h: 360, gfx: { scale: 0.4 } }), { page } = g; let bad = 0;
-await page.evaluate(async () => { phyce.settings.audio.master = 0; await phyce.audio.start(); phyce.settings.sandbox.gangs = false; phyce.settings.sandbox.police = true; });
+await page.evaluate(async () => { phyce.settings.audio.master = 0; phyce.audio.hit = phyce.audio.tone = (bus, f) => { if (!['city', 'vehicles', 'steps', 'music'].includes(bus) || !(f > 0)) throw new Error(`bad sound: ${bus} ${f}`); }; phyce.settings.sandbox.gangs = false; phyce.settings.sandbox.police = true; });
 // Both benches by hand, with the pointer doing what a person's would.
 const hands = await page.evaluate(async () => {
   const P = phyce, s = P.deal, V = P.camera.position.constructor; s.begin(8); for (let i = 0; i < 150; i++) { P.update(1 / 30); if (s.talk) s.talk.done(0); if (i % 5 === 0) await new Promise((r) => setTimeout(r, 0)); } s.halt(); s.close(); Object.assign(s.st.up, { press: 1 }); s.st.sugar = 1; s.st.raw = { n: 6, q: 0.7 }; s.st.goods.nightjar = { n: 4, q: 0.7 }; P.setMode('play'); s.put(true); const out = {}, tick = (n = 1) => { for (let i = 0; i < n; i++) P.update(1 / 60); };

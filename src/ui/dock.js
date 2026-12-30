@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { h, slider, toggle, seg, btn } from './dom.js';
-import { ITEMS, ORDER, SUBSTANCES, itemGeometry, single } from '../play/items.js';
+import { ITEMS, ORDER, STRAINS, SUBSTANCES, itemGeometry, single } from '../play/items.js';
+import { BATTERIES, batteryOf, cartName, fitCart, HEATS, setYart, SHELLS, swapBattery, TIPS, yartGeometry } from '../play/yart.js';
 import { CRASH_PRESETS, CRASH_RANGES, crashDefaults } from '../play/damage.js';
 import { CARS, CAR_IDS, SHOWROOM, PAINT, TUNE, SETUPS, tuneDefaults, paintOf } from '../play/carspecs.js';
 import { RIMS } from '../play/carmesh.js';
@@ -23,9 +24,9 @@ export function goreControls(g, again) {
 }
 let pics = null;
 // Photographs each item once with the game's own renderer.
-export function pictures(r) {
-  if (pics) return pics; pics = {}; const W = 208, H = 116, rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 }), sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, W / H, 0.01, 10), m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.1, side: THREE.DoubleSide }); sc.add(new THREE.HemisphereLight('#ffffff', '#8c948f', 2.6)); const l = new THREE.DirectionalLight('#ffffff', 3.4); l.position.set(-1, 2, 2); sc.add(l); const cc = r.getClearColor(new THREE.Color()).clone(), ca = r.getClearAlpha(), sh = r.shadowMap.enabled; r.setClearColor('#000000', 0);
-  for (const id of ORDER) { const g = itemGeometry(id); g.setAttribute('color', g.attributes.aCol); g.computeBoundingSphere(); const o = new THREE.Mesh(g, m), s = g.boundingSphere, flat = ['pill', 'lsd'].includes(id); o.position.copy(s.center).negate(); const p = new THREE.Group(); p.add(o); p.rotation.set(flat ? 0.9 : 0.12, Math.PI / 2 + (flat ? 0.5 : -0.32), 0); sc.add(p); cam.position.set(0, 0, s.radius * 3.5); cam.lookAt(0, 0, 0); r.setRenderTarget(rt); r.clear(); r.render(sc, cam); const px = new Uint8Array(W * H * 4); r.readRenderTargetPixels(rt, 0, 0, W, H, px); const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'), im = x.createImageData(W, H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const a = ((H - 1 - j) * W + i) * 4, b = (j * W + i) * 4; for (let k = 0; k < 3; k++) im.data[b + k] = 255 * Math.pow(px[a + k] / 255, 0.45); im.data[b + 3] = px[a + 3]; } x.putImageData(im, 0, 0); pics[id] = cv.toDataURL(); sc.remove(p); g.dispose(); }
+export function pictures(r, one = null, geo = null) {
+  if (pics && !one) return pics; pics ||= {}; const W = 208, H = 116, rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 }), sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, W / H, 0.01, 10), m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.1, side: THREE.DoubleSide }); sc.add(new THREE.HemisphereLight('#ffffff', '#8c948f', 2.6)); const l = new THREE.DirectionalLight('#ffffff', 3.4); l.position.set(-1, 2, 2); sc.add(l); const cc = r.getClearColor(new THREE.Color()).clone(), ca = r.getClearAlpha(), sh = r.shadowMap.enabled; r.setClearColor('#000000', 0);
+  for (const id of one ? [one] : ORDER) { const g = geo || itemGeometry(id); g.setAttribute('color', g.attributes.aCol); g.computeBoundingSphere(); const o = new THREE.Mesh(g, m), s = g.boundingSphere, flat = ['pill', 'lsd'].includes(id); o.position.copy(s.center).negate(); const p = new THREE.Group(); p.add(o); p.rotation.set(BATTERIES[id] ? 1.15 : flat ? 0.9 : 0.12, Math.PI / 2 + (flat ? 0.5 : -0.32), 0); sc.add(p); cam.position.set(0, 0, s.radius * 3.5); cam.lookAt(0, 0, 0); r.setRenderTarget(rt); r.clear(); r.render(sc, cam); const px = new Uint8Array(W * H * 4); r.readRenderTargetPixels(rt, 0, 0, W, H, px); const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'), im = x.createImageData(W, H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const a = ((H - 1 - j) * W + i) * 4, b = (j * W + i) * 4; for (let k = 0; k < 3; k++) im.data[b + k] = 255 * Math.pow(px[a + k] / 255, 0.45); im.data[b + 3] = px[a + 3]; } x.putImageData(im, 0, 0); pics[id] = cv.toDataURL(); sc.remove(p); g.dispose(); }
   r.setRenderTarget(null); r.setClearColor(cc, ca); r.shadowMap.enabled = sh; rt.dispose(); return pics;
 }
 
@@ -42,6 +43,20 @@ function snap(r, sc, cam, W, H) {
 
 /** Buttons for every part a gun takes. */
 export function fittings(g, id, m, again) { return FITS[id].map((k) => h('div', { class: 'fit' }, h('span', {}, FITTINGS[k].name), h('div', { class: 'cats' }, kindsFor(id, k).map(([v, n]) => h('button', { 'aria-pressed': String((m[k] || 'none') === v), onclick: () => { g.sb.guns.fit(id, k, v); again(); } }, n))))); }
+const yarts = {};
+/** A picture of one battery or cart exactly as it is fitted out, taken once for each look. */
+export function yartPicture(g, id, y) { const key = [id, y.shell, y.tip, y.heat, y.cart?.strain || y.strain, Math.ceil(((y.cart ?? y).oil || 0) * 8)].join(); if (yarts[key]) return yarts[key]; pictures(g.renderer); const was = pics[id]; pictures(g.renderer, id, yartGeometry(id, y)); yarts[key] = pics[id]; pics[id] = was; return yarts[key]; }
+/** The picture for something in your pockets. */
+export function portrait(g, id) { const v = g.sb.guns.inv, y = id === 'cart' ? v.carts?.[0] : v.yarts?.[id]; return y ? yartPicture(g, id, y) : pictures(g.renderer)[id]; }
+/** Everything you can change about a yart: the cart in it, the battery it’s on, and how both look. */
+export function yartFits(g, id, again) {
+  const G = g.sb.guns, y = batteryOf(G, id), loose = G.inv.carts || [], row = (n, l) => h('div', { class: 'fit' }, h('span', {}, n), h('div', { class: 'cats' }, l)), pick = (on, n, fn, about) => h('button', { 'aria-pressed': String(on), title: about || '', onclick: () => { fn(); again(); } }, n), kinds = loose.map((c, i) => [cartName(c), i, c]).filter(([n], k, all) => all.findIndex(([q]) => q === n) === k), other = Object.keys(BATTERIES).filter((b) => b !== id && G.inv.have[b]);
+  return [h('p', { class: 'mute' }, y.cart ? `${STRAINS[y.cart.strain].name}: ${STRAINS[y.cart.strain].about}. ${Math.ceil(y.cart.oil * 100)}% of the oil left.` : loose.length ? 'Pick a cart to screw in.' : 'No carts. Shops and alley dealers sell them.'),
+    row('Cart', [y.cart && pick(true, cartName(y.cart), () => {}), y.cart && pick(false, 'Take it out', () => fitCart(G, id)), kinds.map(([n, i, c]) => pick(false, n, () => fitCart(G, id, i), STRAINS[c.strain].about))]),
+    row('Battery', [pick(true, BATTERIES[id], () => {}), other.map((b) => pick(false, `Move the cart to the ${BATTERIES[b].toLowerCase()}`, () => swapBattery(G, id, b)))]),
+    row('Shell', Object.entries(SHELLS).map(([k, [n, c]]) => h('button', { 'aria-pressed': String(y.shell === k), onclick: () => { setYart(G, id, 'shell', k); again(); } }, h('i', { class: 'swatch', style: { background: c } }), n))),
+    row('Mouthpiece', Object.entries(TIPS).map(([k, n]) => pick(y.tip === k, n, () => setYart(G, id, 'tip', k)))), row('Heat', HEATS.map(([n], k) => pick(y.heat === k, n, () => setYart(G, id, 'heat', k))))];
+}
 /** The switch between the two halves of the Tab menu. */
 export const pocketTabs = (ui, on) => h('div', { class: 'seg two', role: 'tablist', 'aria-label': 'Inventory or dev menu' }, [['bag', 'Inventory'], ['dev', 'Dev menu']].map(([k, n]) => h('button', { role: 'tab', 'aria-selected': String(k === on), onclick: () => ui.pocket(k) }, n)));
 /** The dev menu, beside the inventory on Tab. Docks to the left while the city keeps running. */

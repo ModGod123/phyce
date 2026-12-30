@@ -13,7 +13,7 @@ const STOP = Symbol('stop'), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y
 export const PARK = { x: 2.5, z: 60 };
 /** Everything Mirrow sells. It is all five dollars; the story says why. */
 export const PRICE = 5;
-export const SHELVES = [['To swallow', ['lsd', 'shrooms', 'pill', 'mescaline', 'brownie', 'tea', 'bars', 'lean', 'down', 'fent', 'twocb', 'pcp', 'study']], ['To smoke or sniff', ['opium', 'crack', 'salvia', 'joint', 'blunt', 'cigarette', 'dmt', 'coke', 'ketamine', 'meth', 'nitrous', 'bong', 'pipe', 'vape', 'papers']], ['From the bottom of the bag', ['naloxone', 'pistol', 'machete', 'shotgun', 'grenade', 'molotov']]];
+export const SHELVES = [['To swallow', ['lsd', 'shrooms', 'pill', 'mescaline', 'brownie', 'tea', 'bars', 'lean', 'down', 'fent', 'twocb', 'pcp', 'study']], ['To smoke or sniff', ['opium', 'crack', 'salvia', 'joint', 'blunt', 'cigarette', 'dmt', 'coke', 'ketamine', 'meth', 'nitrous', 'bong', 'pipe', 'vape', 'yart', 'yartpen', 'cart', 'papers']], ['From the bottom of the bag', ['naloxone', 'pistol', 'machete', 'shotgun', 'grenade', 'molotov']]];
 
 /** Story Mode. Chapters are lists of steps; every step is a function that waits for things to happen in the city. Dying or loading starts the current step again with whatever you carried into it. */
 export class Story {
@@ -72,7 +72,7 @@ export class Story {
   whisper(text, s = 4.2) { this.g.emit('caption', text, s * 1000); return this.wait(s); }
   need(id, n = 1) { const G = this.g.sb.guns, have = G.inv.have[id] || 0; if (ITEMS[id].cls === 'gun') { if (!have) G.give(id); else if ((G.inv.ammo[id] || 0) < ITEMS[id].mag * 2) G.inv.ammo[id] = ITEMS[id].mag * 4; } else if (have < n) G.give(id, n - have); }
   gift(id, n = 1) { this.g.sb.guns.give(id, n); }
-  pay(n, why) { if (n > 0) n *= this.g.trade.rate; this.st.money += n; this.g.audio.chime(); this.g.emit('toast', `${n > 0 ? '+' : '−'}$${Math.abs(n)}${why ? ', ' + why : ''}`); this.g.emit('tale'); }
+  pay(n, why) { if (n > 0) n = Math.round(n * this.g.trade.rate); this.st.money += n; this.g.audio.chime(); this.g.emit('toast', `${n > 0 ? '+' : '−'}$${Math.abs(n)}${why ? ', ' + why : ''}`); this.g.emit('tale'); }
   /** Waits until the player walks up to somewhere and presses the use key. */
   async use(at, text, r = 2.4) { const u = { at, r, text }; this.uses.push(u); try { await new Promise((ok, no) => { const w = { ok, no }; this.waits.push(w); u.go = () => { this.waits.splice(this.waits.indexOf(w), 1); ok(); }; }); } finally { this.uses = this.uses.filter((x) => x !== u); } }
   /** Walk to Mirrow and speak to him. */
@@ -90,9 +90,9 @@ export class Story {
   prompt(p) { const u = this.within(p); if (u) return u; const w = this.mirrow; if (!w.gone && Math.hypot(p.x - w.pos.x, p.z - w.pos.z) < 2.9 && Math.abs(p.y - w.pos.y) < 2) return { text: this.st.flags.shop ? 'Buy from Mirrow' : 'Talk to Mirrow', go: () => this.chat() }; return this.st.flags.done && Math.hypot(p.x - PARK.x, p.z - PARK.z) < 3 ? { text: this.st.flags.robe ? 'Reach into your sleeves' : 'Look in the bag he left', go: () => this.shop() } : null; }
   async chat() { try { this.face = this.mirrow; if (this.st.flags.shop) { this.shop(); return; } await this.say('Mirrow', ['“Go on. It keeps.”', '“You know where you’re going. You always do.”', '“Walk. I’ll be here. I am always here.”'][Math.floor(Math.random() * 3)]); this.close(); } catch (e) { if (e !== STOP) throw e; } }
   shop() { this.shopping = { done: () => { this.shopping = null; this.g.emit('tale'); this.close(); this.save(); } }; this.g.setMode('talk'); this.g.emit('tale'); }
-  buy(id) { if (this.st.money < PRICE) return false; const G = this.g.sb.guns, n = { cigarette: 10, joint: 3, blunt: 2, grenade: 2, molotov: 2, nitrous: 3 }[id] || 1; if (ITEMS[id].cls !== 'gun' && ['bong', 'pipe', 'vape', 'papers', 'machete'].includes(id) && G.inv.have[id]) return null; this.st.money -= PRICE; G.give(id, n); this.st.flags.bought = (this.st.flags.bought || 0) + 1; this.g.audio.chime(); return true; }
+  buy(id) { if (this.st.money < PRICE) return false; const G = this.g.sb.guns, n = { cigarette: 10, joint: 3, blunt: 2, grenade: 2, molotov: 2, nitrous: 3, cart: 2 }[id] || 1; if (ITEMS[id].cls !== 'gun' && ['bong', 'pipe', 'vape', 'yart', 'yartpen', 'papers', 'machete'].includes(id) && G.inv.have[id]) return null; this.st.money -= PRICE; G.give(id, n); this.st.flags.bought = (this.st.flags.bought || 0) + 1; this.g.audio.chime(); return true; }
   /** Someone from a gang is dead: whatever was in their pockets is yours. */
-  loot() { if (this.on && this.st.flags.pockets) { this.st.money += PRICE * this.g.trade.rate; this.g.emit('tale'); } }
+  loot() { if (this.on && this.st.flags.pockets) { this.st.money += Math.round(PRICE * this.g.trade.rate); this.g.emit('tale'); } }
 
   update(dt) {
     if (!this.on) return; const g = this.g, f = g.focus, w = this.mirrow; this.t += dt; if (!w.gone && Math.hypot(w.pos.x - PARK.x, w.pos.z - PARK.z) > 0.2) this.park();
