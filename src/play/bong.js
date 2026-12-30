@@ -71,7 +71,7 @@ export class BongTable extends RollTable {
   light() { Object.assign(this.s, { smoke: 0, cleared: 0, held: 0 }); Object.assign(this, { i: this.order.indexOf('seat') - 1, done: null, lungs: 0, chamber: 0, lit: 0, tries: 0, coughs: 0 }); this.next(); }
   next() { super.next(); if (this.step === 'hold') this.g.audio.inhale(); if (this.step === 'blow') { const n = Math.floor(harsh(this.s) + 0.3); if (n) this.cough(1 + n * 2); } if (this.step === 'lift' || this.step === 'done') this.lit = 0; }
   finish() {
-    this.step = 'done'; const g = this.g, s = this.s, parts = grade(s), q = total(parts) * (this.coughs ? 0.86 : 1); this.done = { q, parts, name: SAY.find(([v]) => q >= v)[1], strain: STRAINS[this.strain].name, size: this.S.name }; this.best = Math.max(this.best || 0, q); g.sb.body.take('joint', clamp(0.25 + s.smoke * s.cleared * (0.75 + 0.35 * q), 0.25, 1.35), 1, this.strain); g.audio.chime(); g.emit('roll');
+    this.step = 'done'; const g = this.g, s = this.s, parts = grade(s), q = total(parts) * (this.coughs ? 0.86 : 1); this.done = { q, parts, name: SAY.find(([v]) => q >= v)[1], strain: STRAINS[this.strain].name, size: this.S.name }; this.best = Math.max(this.best || 0, q); g.sb.body.take('joint', clamp(0.25 + s.smoke * s.cleared * (0.75 + 0.35 * q), 0.25, 1.35), 1, this.strain); g.emit('caption', STRAINS[this.strain].about + '.', 5200); g.audio.chime(); g.emit('roll');
   }
   cough(n) { this.coughs += n; const a = this.g.audio; for (let k = 0; k < n; k++) setTimeout(() => { if (!this.on) return; this.jolt = 1; a.hit('steps', 520 + Math.random() * 200, 0.8, 0.13, 1.5); a.hit('steps', 1700, 1.2, 0.08, 0.8); this.puffs(7, 1.6); this.lungs = Math.max(0, this.lungs - 0.06); }, 260 + k * 330 + Math.random() * 90); }
 

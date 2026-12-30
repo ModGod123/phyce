@@ -13,7 +13,7 @@ export class Drive {
     const b = R.RigidBodyDesc.dynamic().setTranslation(pos.x, pos.y, pos.z).setRotation(quat).setCanSleep(false).setLinearDamping(0.01).setAngularDamping(0.3).setCcdEnabled(true);
     this.body = world.createRigidBody(b);
     // The solid box sits above the wheels; mass is placed low, where engine and floor are.
-    this.power = this.boost = this.gripMul = 1; const lower = R.ColliderDesc.cuboid(...this.half(soft)).setTranslation(0, (s.belt + s.clear + 0.12) / 2, 0).setDensity(0).setFriction(0.25).setRestitution(0.12);
+    this.power = this.boost = this.gripMul = this.high = 1; const lower = R.ColliderDesc.cuboid(...this.half(soft)).setTranslation(0, (s.belt + s.clear + 0.12) / 2, 0).setDensity(0).setFriction(0.25).setRestitution(0.12);
     const upper = R.ColliderDesc.cuboid(s.W * 0.38, (s.H - s.belt) / 2, (s.rr - s.rf) / 2 + 0.2).setTranslation(0, (s.H + s.belt) / 2, (s.rr + s.rf) / 2).setDensity(0).setFriction(0.3);
     this.colliders = [world.createCollider(lower, this.body), world.createCollider(upper, this.body)]; if (s.cargo) { const [z0, z1, w, h] = s.cargo; this.colliders.push(world.createCollider(R.ColliderDesc.cuboid(w / 2 - 0.03, h / 2, (z1 - z0) / 2 - 0.03).setTranslation(0, s.deck + h / 2, (z0 + z1) / 2).setDensity(0).setFriction(0.3), this.body)); }
     this.travel = s.travel || 0.24; const x = s.bike ? 0.1 : s.W / 2 - 0.13 + (s.track || 0); this.track = x * 2;
@@ -45,7 +45,7 @@ export class Drive {
     const road = Math.abs((vf / s.r) * ratio) * 9.549; // shift on road speed, so wheelspin can't fool the gearbox
     if (!this.manual && this.gear > 0 && this.shiftT <= 0) { if (road > s.redline * (0.62 + 0.32 * this.throttle) && this.gear < s.gears.length && sp > 3) this.shift(1); else if (this.gear > 1 && road < s.redline * (0.26 + 0.2 * this.throttle)) this.shift(-1); }
     const nos = U.nitro && inp.sprint && gas > 0.5 && this.tank > 0; this.nitro += ((nos ? 1 : 0) - this.nitro) * Math.min(1, dt * 9); this.tank = clamp(this.tank + (nos ? -dt / 5 : dt / 14), 0, 1);
-    let tq = this.shiftT > 0 || this.gear === 0 ? 0 : torqueAt(s, this.rpm) * this.throttle * ratio * 0.88 * this.power * this.boost * U.power * (1 + this.nitro * 0.9); if (this.rpm >= s.redline || (this.gear < 0 && vf < (s.bike ? -3.5 : -11))) tq = 0;
+    let tq = this.shiftT > 0 || this.gear === 0 ? 0 : torqueAt(s, this.rpm) * this.throttle * ratio * 0.88 * this.power * this.boost * this.high * U.power * (1 + this.nitro * 0.9); if (this.rpm >= s.redline || (this.gear < 0 && vf < (s.bike ? -3.5 : -11))) tq = 0;
     const engBrake = this.gear !== 0 && this.throttle < 0.05 ? Math.abs(ratio) * 9 : 0, parked = gas < 0.03 && brake < 0.03 && sp < 0.6, spinI = (1.1 + s.r * s.r * (s.heavy ? 26 : s.lift ? 14 : 9)) * (s.bike ? 0.35 : 1);
     this.brakeOn = brake > 0.05 || inp.hand > 0.1; this.slip = 0; let onGround = 0;
     const sprung = (M * g) / 4, sag = s.lift ? 0.16 : 0.105, K = (sprung / sag) * s.spring * U.stiff, Cc = 2 * Math.sqrt((K * M) / 4) * s.damp * U.damp, anc = s.r + this.travel + clamp(U.height, -0.1, 0.5);

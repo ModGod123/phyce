@@ -6,7 +6,7 @@ A first-person and third-person city you can walk and drive, with a hallucinatio
 
 ## Play
 
-Unzip `PHYCE-2.1.1-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-2.1.1.exe` to install it. Windows 10 or 11, 64-bit, with a dedicated graphics card recommended. The game isn't code-signed, so Windows SmartScreen may ask you to confirm: choose **More info**, then **Run anyway**.
+Unzip `PHYCE-2.2.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-2.2.0.exe` to install it. Windows 10 or 11, 64-bit, with a dedicated graphics card recommended. The game isn't code-signed, so Windows SmartScreen may ask you to confirm: choose **More info**, then **Run anyway**.
 
 | Key | Does |
 | --- | --- |
@@ -73,7 +73,7 @@ The forest is in `src/story/forest.js`: add a wood to `WOODLANDS`, or an effect 
 
 The red door with the two plant pots, on the east side of the park, is yours in the sandbox too. Press F on the couch to sit. Smoke stays in the room and builds up; enough of it gets you high by itself. The higher you are, the more company you have.
 
-What you roll keeps the flower you rolled it from, and each one is its own high. **Purple Static** is heavy and violet, and hits hurt you a third less. **Lemon Fog** makes you run faster and jump higher. **Old Couch** slows everything down and heals you. The same goes for the bong. Press Y with a joint in your hand to choose which flower to light next.
+What you roll keeps the flower you rolled it from, and each one is its own high. **Purple Static** is heavy and violet, and hits hurt you a third less. **Lemon Fog** makes you run faster and jump higher. **Old Couch** slows everything down and heals you. There are eighteen in the jar, each with its own look and its own effect on you. Among them: **OG Kush** steadies your aim, **Blue Dream** lets you float, **Sour Diesel** halves your reloads, **White Widow** slows the world, **Durban Poison** makes you fast, **Acapulco Gold** pays 50% more, **Pineapple Express** triples your punches, and **Amnesia Haze** makes the police forget you. The rolling table says what every one does. Real names, invented effects. The same goes for the bong. Press Y with a joint in your hand to choose which flower to light next.
 
 ## Gun parts
 

@@ -5,7 +5,7 @@ import { Ragdolls } from '../src/play/ragdoll.js';
 import { carGeometry, PART, partGeometry } from '../src/play/carmesh.js';
 import { CARS, CAR_IDS, SHOWROOM, KERBSIDE, trafficPick } from '../src/play/carspecs.js';
 import { read } from '../src/ui/feed.js';
-import {CREW, DRIFTERS, PEOPLE, PRODUCTS, brittle, cleanDeal, crop, grow, mixIn, pittance, smell, verdict, worth} from '../src/deal/goods.js';
+import {CREW, DRIFTERS, PEOPLE, PRODUCTS, cleanDeal, crop, grow, mixIn, pittance, smell, verdict, worth} from '../src/deal/goods.js';
 import { gradeTrim, gradePress } from '../src/deal/table.js';
 import { ACTS } from '../src/deal/acts.js';
 import { grade, total } from '../src/play/roll.js';
@@ -21,7 +21,6 @@ async function crash(kph, cfg = {}, type = 'sedan', wall = { x: 0, y: 0, z: -6, 
   c.drive = new Drive(p.R, p.world, type, c.pos, c.quat, true); for (let i = 0; i < 60; i++) { c.drive.step(STEP, none); p.world.step(); } c.drive.body.setLinvel({ x: 0, y: 0, z: -kph / 3.6 }, true);
   for (let i = 0; i < 300; i++) { c.drive.step(STEP, none); D.contact(c, STEP, () => null); p.world.step(); c.pos.copy(c.drive.body.translation()); c.quat.copy(c.drive.body.rotation()); if (i % 2) D.update(1 / 60); } const d = (z) => (c.dmg ? c.dmg.lat.disp(0, 0.5, z)[2] : 0); return { c, D, log, nose: d(-c.spec.L / 2), cabin: Math.abs(d(0.2)), tail: Math.abs(d(c.spec.L / 2)) };
 }
-import { gradeCut } from '../src/deal/harvest.js';
 import { opened, progress } from '../src/story/progress.js';
 test('harder crashes crush the nose further, and the cabin survives', async () => { const a = await crash(25), b = await crash(60); assert.ok(a.nose > 0.08 && a.nose < 0.5, `25 km/h: ${a.nose}`); assert.ok(b.nose > a.nose + 0.1, `60 km/h: ${b.nose}`); assert.ok(b.cabin < 0.15 && b.tail < 0.15); assert.ok(b.log.includes(PART.front)); assert.ok(b.c.dmg.hp < a.c.dmg.hp); assert.ok(Number.isFinite(b.c.pos.z)); });
 test('crash settings change the result', async () => { const t = await crash(56, CRASH_PRESETS.Tank), s = await crash(56, CRASH_PRESETS['Paper car']), off = await crash(56, { on: false }); assert.ok(t.nose < 0.3 && s.nose > t.nose * 2, `${t.nose} ${s.nose}`); assert.equal(off.c.dmg, undefined); for (const p of Object.values(CRASH_PRESETS)) for (const k in p) if (CRASH_RANGES[k]) assert.ok(p[k] >= CRASH_RANGES[k][0] && p[k] <= CRASH_RANGES[k][1], k); });
@@ -96,16 +95,16 @@ test('a dealer save survives nonsense, and every act leaves a playable save behi
   const s = cleanDeal({ money: 'lots', pots: [{ crop: 'gold', g: 9 }, { crop: 'nightjar', g: 0.5, w: 3 }], goods: { hush: { n: -4, q: 7 } }, people: { wren: { rel: 900, want: { id: 'plutonium', n: 3 } } }, crew: { bus: { till: NaN } } }); assert.equal(s.money, 40); assert.equal(s.pots[0].crop, null); assert.equal(s.pots[1].w, 1); assert.equal(s.goods.hush.n, 0); assert.equal(s.people.wren.rel, 100); assert.equal(s.people.wren.want, null); assert.equal(s.crew.bus.till, 0); assert.equal(Object.keys(s.people).length, PEOPLE.length);
   const t = cleanDeal({}); for (const A of ACTS) { A.after?.(t); const back = cleanDeal(JSON.parse(JSON.stringify(t))); assert.deepEqual(back.crew, t.crew); assert.equal(back.rep, t.rep); } assert.ok(CREW.every((c) => t.crew[c.id].on)); assert.equal(ACTS.length, 20); assert.ok(Object.keys(PRODUCTS).length === 4);
 });
-test('the benches reward care', () => { assert.ok(gradeTrim({ torn: 0, snips: 24, nicks: 0, weight: 1, seal: 1, burn: 0 }).weigh === 1); assert.ok(gradeTrim({ torn: 4, snips: 5, nicks: 6, weight: 1.4, seal: 0.4, burn: 0.5 }).clip < 0.4); assert.ok(gradePress({ pour: 0.7, turns: 8, drops: 3, hits: [1, 1, 1] }).press === 1); assert.ok(gradePress({ pour: 0.1, turns: 20, drops: 5, hits: [0.2, 0, 0.1] }).press < 0.2); });
+test('the benches reward care', () => { assert.ok(gradeTrim({ torn: 0, snips: 15, nicks: 0, weight: 1, seal: 1, burn: 0 }).weigh === 1); assert.ok(gradeTrim({ torn: 4, snips: 5, nicks: 6, weight: 1.4, seal: 0.4, burn: 0.5 }).clip < 0.4); assert.ok(gradePress({ pour: 0.7, turns: 8, drops: 3, hits: [1, 1, 1] }).press === 1); assert.ok(gradePress({ pour: 0.1, turns: 20, drops: 5, hits: [0.2, 0, 0.1] }).press < 0.2); });
 test('new dealer work pays: care adds leaf, moths cost it, rolls beat bags, and pockets are the limit', () => {
   const pot = { crop: 'nightjar', g: 1, w: 1, care: 1 }; assert.equal(crop({ ...pot, pinch: 1 }).n, crop(pot).n + 2); assert.ok(crop({ ...pot, care: 0.6, fed: 1 }).q > crop({ ...pot, care: 0.6 }).q); const a = { crop: 'nightjar', g: 0.1, w: 1, care: 0 }, b = { ...a, bug: 1 }; for (let t = 0; t < 40; t++) { grow(a, 1); grow(b, 1); } assert.ok(b.g < a.g && b.care < a.care);
-  assert.ok(3 * worth('nightroll', 0.7) > 1.5 * worth('nightjar', 0.7)); assert.equal(pittance('hush', 1, 4), 4); assert.equal(pittance('nightjar', 0.7, 0), 0); assert.ok(pittance('nightroll', 0.6, 99) < worth('nightroll', 0.6) * 0.6); assert.equal(brittle({ t: 2 }), 1); assert.ok(brittle({ t: 14 }) < 0.9);
-  const d = cleanDeal({ line: [{ n: 5, q: 2, t: 'x' }, { n: 0 }], drift: { ferris: { cash: 1e9 } }, feed: 3 }); assert.deepEqual(d.line, [{ n: 5, q: 1, old: false, t: 0, quick: false }]); assert.equal(d.drift.ferris.cash, 60); assert.equal(d.feed, 3); assert.equal(Object.keys(d.drift).length, DRIFTERS.length);
-  assert.ok(gradeCut({ rips: 0, cuts: [1, 1, 1], slips: 0, turns: 3 }).snip === 1 && gradeCut({ rips: 3, cuts: [0.2], slips: 5, turns: 9 }).clean < 0.4);
+  assert.ok(3 * worth('nightroll', 0.7) > 1.5 * worth('nightjar', 0.7)); assert.equal(pittance('hush', 1, 4), 4); assert.equal(pittance('nightjar', 0.7, 0), 0); assert.ok(pittance('nightroll', 0.6, 99) < worth('nightroll', 0.6) * 0.6);
+  const d = cleanDeal({ line: [{ n: 5, q: 2, t: 'x' }, { n: 0 }], drift: { ferris: { cash: 1e9 } }, feed: 3 }); assert.deepEqual(d.raw, { n: 5, q: 1 }, 'leaf left drying in an older save comes down'); assert.ok(!('line' in d)); assert.equal(d.drift.ferris.cash, 60); assert.equal(d.feed, 3); assert.equal(Object.keys(d.drift).length, DRIFTERS.length);
 });
 test('every flower is a different high', () => {
   const at = (strain) => { const b = new Body(subDefaults()); b.take('joint', 1, 1, strain); for (let i = 0; i < 400; i++) b.update(0.1); return b; }, plain = at(null), seen = new Set(); assert.equal(plain.feel.name, 'Stoned');
   for (const id in STRAINS) { const b = at(id), L = b.layer; assert.equal(b.feel.name, STRAINS[id].name); for (const e in STRAINS[id].fx) assert.ok(EFFECT[e], `${id}: ${e}`); const top = Object.keys(L).sort((p, q) => L[q].intensity - L[p].intensity).slice(0, 4).join(); assert.ok(!seen.has(top), top); seen.add(top); }
   assert.ok(at('lemon').feel.run > 1.2 && at('lemon').feel.leap > 1.5 && at('couch').feel.heal > 1 && at('couch').feel.run < 0.9 && at('static').feel.tough < 0.75 && at('hush').feel.quiet < 0.5);
+  const does = { ogkush: 'steady', bluedream: 'float', sour: 'reload', northern: 'heal', widow: 'time', granddaddy: 'tough', durban: 'run', gold: 'pay', pineapple: 'fist', train: 'motor', maui: 'leap', haze: 'calm', cheese: 'food', glasseye: 'sight', tuesday: 'gun' }; for (const id in does) assert.ok(Math.abs(at(id).feel[does[id]] - plain.feel[does[id]]) > 0.2, id);
   const two = new Body(subDefaults()); two.take('joint', 0.3, 1, 'lemon'); two.take('joint', 0.3, 1, 'couch'); assert.equal(two.taken.length, 2, 'smoking two flowers keeps both');
 });

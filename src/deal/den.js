@@ -5,7 +5,7 @@ import { looseMaterial, patch } from '../core/materials.js';
 /** The back room of Marsh Flowers: a bench of pots, a long table, a candy press, a cot and a desk with a laptop on it. High over the city, like the shops. */
 export const DEN = { x: 420, y: 300, z: 0, w: 10, d: 8, h: 3 };
 const at = (x, y, z) => new THREE.Vector3(DEN.x + x, DEN.y + y, DEN.z + z);
-export const SPOTS = { enter: at(-3.9, 0, 1.3), out: at(-4.5, 0, 1.3), desk: at(-3.5, 0, 3.0), cot: at(0.6, 0, 3.0), trim: at(3.35, 0.946, -0.9), press: at(3.35, 0.946, 1.75), roll: at(3.35, 0.946, 0.42), line: at(-1.2, 0, -0.9), old: at(4.2, 0, -3.1), pots: Array.from({ length: 6 }, (_, i) => at(-4.0 + i * 1.12, 0.74, -3.2)) };
+export const SPOTS = { enter: at(-3.9, 0, 1.3), out: at(-4.5, 0, 1.3), desk: at(-3.5, 0, 3.0), cot: at(0.6, 0, 3.0), trim: at(3.35, 0.946, -0.9), press: at(3.35, 0.946, 1.75), roll: at(3.35, 0.946, 0.42), old: at(4.2, 0, -3.1), pots: Array.from({ length: 6 }, (_, i) => at(-4.0 + i * 1.12, 0.74, -3.2)) };
 export const FRONT = { near: [-164, -76] };
 
 /** Dresses one empty shopfront as the flower stall, and builds the room behind it. */

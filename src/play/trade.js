@@ -34,7 +34,7 @@ export class Trade {
   // ── Money
   get money() { return this.g.story.on ? this.g.story.money : this.cash; }
   set money(v) { v = Math.max(0, Math.round(v)); if (this.g.story.on) this.g.story.st.money = v; else this.cash = v; }
-  /** Two while study pills are working, otherwise one. */
+  /** What a dollar is worth: study pills and some flowers raise it. */
   get rate() { return this.g.sb.body.feel.pay || 1; }
   earn(n, why, quiet) { n = Math.round(n * this.rate); if (n <= 0) return 0; this.money += n; this.g.audio.chime(); if (!quiet) this.g.emit('toast', `+$${n}${why ? ' ' + why : ''}${this.rate > 1 ? ', doubled' : ''}`); this.g.emit('tale'); return n; }
   spend(n) { if (this.money < n) return false; this.money -= n; this.g.audio.chime(); this.g.emit('tale'); return true; }

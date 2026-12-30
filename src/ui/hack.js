@@ -24,5 +24,5 @@ export class HackMenu {
 /** The see-through drawing over the picture. */
 export class Overlay {
   constructor(game) { this.g = game; this.el = h('canvas', { class: 'esp', 'aria-hidden': 'true' }); this.dirty = false; }
-  draw() { const H = this.g.sb.hacks, on = H.on.esp || H.on.places || (H.on.aim && H.on.circle); if (!on && !this.dirty) return; this.dirty = on; const w = innerWidth, k = innerHeight, d = Math.min(2, devicePixelRatio || 1); if (this.el.width !== Math.round(w * d) || this.el.height !== Math.round(k * d)) { this.el.width = Math.round(w * d); this.el.height = Math.round(k * d); } const x = this.el.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); if (!on || this.g.sb.tumble.on) x.clearRect(0, 0, w, k); else H.draw(x, w, k); }
+  draw() { const H = this.g.sb.hacks, on = H.on.esp || this.g.sb.body.feel.sight > 0.4 || H.on.places || (H.on.aim && H.on.circle); if (!on && !this.dirty) return; this.dirty = on; const w = innerWidth, k = innerHeight, d = Math.min(2, devicePixelRatio || 1); if (this.el.width !== Math.round(w * d) || this.el.height !== Math.round(k * d)) { this.el.width = Math.round(w * d); this.el.height = Math.round(k * d); } const x = this.el.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); if (!on || this.g.sb.tumble.on) x.clearRect(0, 0, w, k); else H.draw(x, w, k); }
 }
