@@ -150,7 +150,7 @@ const PROP_FRAG = /* glsl */`
 export const FILL = { value: 0.1 };
 export const PROP = { vertHead: PROP_VERT, begin: PROP_BEGIN, fragHead: PROP_FHEAD, frag: PROP_FRAG };
 /** Light under a roof comes in sideways through the windows: less of it, less blue, and hardly any mirror of the sky. */
-const CABIN = 'if (cabT > .5) { float cl = dot(iblIrradiance, vec3(.3, .4, .3)); iblIrradiance = mix(vec3(1.06, 1., .93) * cl, iblIrradiance, .25) * 2.6; radiance = mix(vec3(dot(radiance, vec3(.3, .4, .3))), radiance, .35) * .45; }';
+export const CABIN = 'if (cabT > .5) { float cl = dot(iblIrradiance, vec3(.3, .4, .3)); iblIrradiance = mix(vec3(1.06, 1., .93) * cl, iblIrradiance, .25) * 2.6; radiance = mix(vec3(dot(radiance, vec3(.3, .4, .3))), radiance, .35) * .45; }';
 export const cityMaterial = () => patch(new THREE.MeshStandardMaterial(), { vertHead: PROP_VERT, begin: PROP_BEGIN, fragHead: PROP_FHEAD, frag: PROP_FRAG, key: 'city' });
 export const looseMaterial = () => patch(new THREE.MeshStandardMaterial(), { vertHead: PROP_VERT, begin: PROP_BEGIN, fragHead: PROP_FHEAD, frag: PROP_FRAG, loose: 1, shine: CABIN, key: 'loose' });
 const CRUMPLE = 'if (vDmg > .02) { vec3 fc = normalize(cross(dFdx(vWorld1), dFdy(vWorld1))); fc = normalize((viewMatrix * vec4(fc, 0.)).xyz); fc *= sign(dot(fc, normal)); normal = normalize(mix(normal, fc, smoothstep(.02, .2, vDmg) * .8)); nonPerturbedNormal = normal; }';

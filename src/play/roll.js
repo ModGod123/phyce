@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Craft } from './goods.js';
 import { L } from '../core/geo.js';
-import { looseMaterial, patch } from '../core/materials.js';
+import { bud, deskMaterial, flake, flowerMaterial, Lamp, SHADE } from './desk.js';
 import { STRAINS, FLOWERS } from './items.js';
 import { glassMaterial, trayArt } from './glass.js';
 import { ROOM } from '../story/places.js';
@@ -14,6 +14,7 @@ export const SIZES = {
   single: { name: 'Classic', about: 'A short paper, quick to roll', gives: 'joint', L: 0.078, W: 0.038, r: 0.0034, fat: 0.0019, need: 230, puffs: 5, color: '#f6f0e0', gum: '#e9dcb8' },
   king: { name: 'King size', about: 'Long and slim, for sharing', gives: 'joint', L: 0.108, W: 0.046, r: 0.0036, fat: 0.0031, need: 360, puffs: 8, color: '#e9d8b4', gum: '#cdb788' },
   blunt: { name: 'Blunt wrap', about: 'Thick brown leaf that burns slowly', gives: 'blunt', L: 0.104, W: 0.056, r: 0.0046, fat: 0.0034, need: 470, puffs: 9, color: '#9a6640', gum: '#7b4c2b' },
+  dutch: { name: 'Dutchie', about: 'A whole cigar, split, emptied and rolled back up. Fat, dark and slow', gives: 'blunt', L: 0.11, W: 0.064, r: 0.0052, fat: 0.004, need: 540, puffs: 12, color: '#6b3f22', gum: '#4f2c17' },
 };
 const N = 26, STEP_NAMES = { bud: 'Break it up', grind: 'Grind', tip: 'Roll the filter', paper: 'Lay the paper', place: 'Set the filter', fill: 'Fill', shape: 'Shape it', tuck: 'Tuck', lick: 'Lick', seal: 'Seal', pack: 'Pack', twist: 'Twist' };
 const SAY = [[0.9, 'A museum piece'], [0.77, 'Beautifully rolled'], [0.62, 'A proper joint'], [0.45, 'It’ll smoke'], [0.28, 'A bit of a canoe'], [0, 'A twig with ambitions']];
@@ -25,12 +26,15 @@ export const total = (g) => { const w = { grind: 1, filter: 0.6, fill: 1.6, tigh
 /** Rolling a joint at the coffee table, by hand, one step at a time. Every step is done with the mouse and every step counts. */
 export class RollTable {
   constructor(g, at = TABLE) {
-    this.g = g; this.at = at; this.on = false; this.strain = 'static'; this.size = 'king'; this.mat = looseMaterial(); this.root = new THREE.Group(); this.root.position.copy(at); this.root.rotation.y = Math.PI; this.root.visible = false; g.scene.add(this.root); this.ray = new THREE.Raycaster(); this.p = { x: 0, z: 0.06, vx: 0, vz: 0, down: false }; this.m = {}; this.t = 0; this.camK = 0; this.furnish(); this.bind();
+    this.g = g; this.at = at; this.on = false; this.strain = 'static'; this.size = 'king'; this.mat = deskMaterial(); this.leafy = flowerMaterial(); this.root = new THREE.Group(); this.root.position.copy(at); this.root.rotation.y = Math.PI; this.root.visible = false; g.scene.add(this.root); this.ray = new THREE.Raycaster(); this.p = { x: 0, z: 0.06, vx: 0, vz: 0, down: false }; this.m = {}; this.t = 0; this.camK = 0; this.furnish(); this.bind();
   }
   mesh(name, build, parent = this.root) { const G = new Craft(); build(G); let m = this.m[name]; const geo = G.build(); if (m) { m.geometry.dispose(); m.geometry = geo; return m; } m = this.m[name] = new THREE.Mesh(geo, this.mat); m.frustumCulled = false; m.receiveShadow = true; m.castShadow = false; parent.add(m); return m; }
+  /** Where the lamp hangs: over your left shoulder, a little beyond the work, so that things throw their shadows towards you. */
+  lampAt() { return (this.place ? V(-0.28, 0.64, 0.05) : V(-0.25, 0.5, 0.04)).applyQuaternion(this.root.quaternion).add(this.at); }
   /** Things that stay on the table: tray, jar, grinder, papers, filter card, packing stick. */
   furnish() {
-    const wood = { color: '#5a3a24', layer: L.wood, rough: 0.5 }, gold = { color: '#d9a83a', metal: 0.85, rough: 0.3 }, steel = { color: '#aeb4b6', metal: 1, rough: 0.28 };
+    const wood = { color: '#6a4428', layer: L.veneer, rough: 0.5 }, gold = { color: '#d9a83a', metal: 0.85, rough: 0.3 }, steel = { color: '#d3d8da', metal: 0.8, rough: 0.26 };
+    if (this.at === TABLE) this.mesh('top', (G) => { G.set({ color: '#7a4a2c', layer: L.veneer, rough: 0.42 }).box(0, -0.0031, 0, 1.252, 0.003, 0.622, { faces: 'nsewt' }); for (const z of [-0.155, 0, 0.155]) G.set({ color: '#2a170c', rough: 0.9 }).box(0, -0.0001, z, 1.25, 0.0002, 0.0011, { faces: 't' }); }); // the coffee table again, finely enough to lean over
     this.mesh('tray', (G) => { G.set({ color: '#3f5f58', rough: 0.6, metal: 0.15 }).box(0, 0, 0, 0.33, TOP, 0.215, { faces: 'nsewt' }); for (const [x, z, w, d] of [[0, 0.108, 0.336, 0.004], [0, -0.108, 0.336, 0.004], [0.166, 0, 0.004, 0.22], [-0.166, 0, 0.004, 0.22]]) G.set(gold).box(x, 0, z, w, 0.0125, d, { faces: 'nsewt' }); for (const a of [-1, 1]) for (const b of [-1, 1]) G.tb(gold, [a * 0.166, 0, b * 0.108], [a * 0.166, 0.0135, b * 0.108], 0.0042, 0.0042, 14); });
     { const g = new THREE.PlaneGeometry(0.328, 0.212).rotateX(-Math.PI / 2), m = (this.m.art = new THREE.Mesh(g, trayArt())); m.position.y = TOP + 0.0002; m.frustumCulled = false; m.receiveShadow = true; this.root.add(m); }
     this.mesh('jarglass', (G) => { const g = { color: '#cfe0e2' }, x = JAR.x, y = TOP, z = JAR.z; G.turn(g, [[0, 0.0004], [0.0255, 0], [0.0275, 0.003], [0.0275, 0.036], [0.0245, 0.041], [0.0245, 0.047], [0.0262, 0.0485], [0.0232, 0.0485], [0.0232, 0.04], [0.026, 0.035], [0.026, 0.004]], { x, y, z, n: 48 }); }).material = glassMaterial('#d8f0f0', 0.05, 0.8); this.m.jarglass.renderOrder = 4; this.m.jarglass.receiveShadow = false;
@@ -47,18 +51,16 @@ export class RollTable {
   }
   /** Buds, nuggets and crumbs in the color of the chosen flower. */
   sow() {
-    const S = STRAINS[this.strain], nug = (G, x, y, z, s, seed) => {
-      // Built the way a flower is: fat little cones packed round a stem, each tipped with frost, with hairs and a few small leaves between
-      const N2 = 74, H = s * 2.1; G.tb({ color: S.leaf[1], rough: 0.95 }, [x, y + s * 0.1, z], [x, y + H * 0.7, z], s * 0.62, s * 0.3, 10); for (let k = 0; k < N2; k++) { const t = (k + 0.5) / N2, a = k * 2.39996 + seed, r = s * (0.5 + 0.42 * Math.sin(Math.min(1, t * 1.25) * Math.PI) - 0.18 * t), h = y + s * 0.16 + t * H * 0.82, up = 0.35 + t * 1.5, l = s * (0.4 + 0.16 * rnd(k + seed)), n = Math.hypot(1, up), o = [Math.cos(a) / n, up / n, Math.sin(a) / n], b = [x + Math.cos(a) * r * 0.62, h, z + Math.sin(a) * r * 0.62], c = b.map((v, i) => v + o[i] * l), m = b.map((v, i) => v + o[i] * l * 0.45); G.set({ color: S.leaf[(k + seed) % S.leaf.length], rough: 0.9 }).tube(b, m, s * 0.1, s * 0.19, 7, false).tube(m, c, s * 0.19, s * 0.015, 7, false); if (k % 2) G.set({ color: '#f2f8ec', rough: 0.15, glow: 0.08 }).sphere(m[0] + o[0] * s * 0.17, m[1] + s * 0.05, m[2] + o[2] * s * 0.17, s * 0.022, 4); if (k % 4 === 1) { const e = a + 0.9; G.tb({ color: S.hair, rough: 0.8 }, m, [m[0] + Math.cos(e) * s * 0.3, m[1] + s * 0.2, m[2] + Math.sin(e) * s * 0.3], s * 0.02, s * 0.008, 4); } if (k % 9 === 2) { const w = [b[0] + Math.cos(a) * s * 0.62, b[1] + s * 0.12, b[2] + Math.sin(a) * s * 0.62], q = s * 0.1; G.set({ color: S.leaf[(k + 2) % S.leaf.length], rough: 0.85 }).quad([b[0] - Math.sin(a) * q, b[1], b[2] + Math.cos(a) * q], [b[0] + Math.sin(a) * q, b[1], b[2] - Math.cos(a) * q], w, w).quad([b[0] + Math.sin(a) * q, b[1], b[2] - Math.cos(a) * q], [b[0] - Math.sin(a) * q, b[1], b[2] + Math.cos(a) * q], w, w); } }
-    };
+    const S = STRAINS[this.strain], nug = (G, x, y, z, s, seed) => bud(G, S, x, y, z, s, seed);
     this.mesh('stash', (G) => { for (let k = 0; k < 7; k++) nug(G, JAR.x + Math.cos(k * 2.4) * 0.0125, TOP + 0.004 + (k % 3) * 0.0085, JAR.z + Math.sin(k * 2.4) * 0.0125, 0.0088, k * 31); }); for (let i = 0; i < 6; i++) this.mesh('nug' + i, (G) => nug(G, 0, 0, 0, 0.0095 + (i % 3) * 0.0009, i * 57 + 9));
-    const G = new Craft(); G.set({ color: '#ffffff', rough: 0.95 }); for (let k = 0; k < 7; k++) { const a = k * 2.4, r = 0.0011 * Math.sqrt(k / 6), c = [Math.cos(a) * r, (rnd(k) - 0.4) * 0.0013, Math.sin(a) * r], d = [rnd(k + 4) - 0.5, rnd(k + 8) - 0.5, rnd(k + 12) - 0.5].map((v) => v * 0.0026); G.set({ color: ['#ffffff', '#d8d8d8', '#f4f4f4', '#b8b8b8'][k % 4], rough: 0.95 }).tube(c, c.map((v, i) => v + d[i]), 0.0005, 0.00012, 4); } G.set({ color: '#c4c4c4', rough: 1 }).sphere(0, 0, 0, 0.0007, 5); this.m.bits?.removeFromParent(); const bits = this.m.bits = new THREE.InstancedMesh(G.build(), patch(new THREE.MeshStandardMaterial({ roughness: 0.95 }), { key: 'crumb', loose: 1 }), 520); bits.frustumCulled = false; bits.count = 0; const c = new THREE.Color(); for (let k = 0; k < 520; k++) bits.setColorAt(k, c.set(k % 17 === 4 ? S.hair : S.leaf[k % S.leaf.length]).multiplyScalar(0.75 + 0.5 * rnd(k + 5))); this.root.add(bits);
+    for (const k of ['stash', 'nug0', 'nug1', 'nug2', 'nug3', 'nug4', 'nug5']) this.m[k].material = this.leafy;
+    this.m.bits?.removeFromParent(); const bits = this.m.bits = new THREE.InstancedMesh(flake(), this.leafy, 520); bits.frustumCulled = false; bits.count = 0; const c = new THREE.Color(); for (let k = 0; k < 520; k++) bits.setColorAt(k, c.set(rnd(k + 77) < 0.06 ? S.hair : S.leaf[k % S.leaf.length]).multiplyScalar(0.75 + 0.5 * rnd(k + 5))); this.root.add(bits);
   }
 
   // ── Starting and stopping
   prompt(p) { return !this.g.home.seat && this.g.home.at === 'room' && Math.hypot(p.x - this.at.x, p.z - this.at.z) < 1.35 ? { text: this.words.prompt, go: () => this.begin() } : null; }
   begin() { const g = this.g; this.wasSeat = !!g.home.seat; if (!this.wasSeat) g.home.sit(); this.on = true; this.camK = 0; this.root.visible = true; this.fresh(); g.setMode('roll'); g.audio.click(1); }
-  letGo() { this.on = false; const G = this.g.sb.guns; G.vm.scale.setScalar(1); for (const k of ['R', 'L']) G.arms[k].hide(); }
+  letGo() { this.on = false; SHADE.uShadeK.value = 0; const G = this.g.sb.guns; G.vm.scale.setScalar(1); for (const k of ['R', 'L']) G.arms[k].hide(); }
   end() { if (!this.on) return; this.letGo(); if (this.g.mode === 'roll') this.g.setMode('play'); }
   fresh() {
     this.i = -1; this.s = { turns: 0, tipOff: 0, uneven: 1, amount: 0, tight: 0, slips: 0, wet: 0, soggy: 0, sealed: 0, taps: 0, wound: 0 }; Object.assign(this, { step: 'pick', bits: [], nugs: Array.from({ length: 5 }, (_, i) => ({ at: MID.clone().add(V(Math.cos(i * 1.256) * 0.0085, 0, Math.sin(i * 1.256) * 0.0085)), in: false, loose: false, spin: i })), held: null, fold: 0, lay: 0, tipAt: V(-0.06, TOP, 0.075), curl: 0, tuckK: 0, flap: new Float32Array(N), damp: new Float32Array(N), tamp: 0, push: 0, tw: 0, turnA: 0, bins: null, poured: 0, rock: 0, wrinkle: 0, resultK: 0, done: null, lidK: 0 }); this.g.emit('roll');
@@ -171,9 +173,10 @@ export class RollTable {
   update(dt) {
     const g = this.g; this.root.visible = g.home.at === (this.place || 'room') || this.on; if (!this.root.visible) return; if (this.on && g.mode !== 'roll' && g.mode !== 'pause') this.letGo(); this.t += dt; if (!this.on) { if (!this.idle) { this.fresh0(); } return; } this.idle = false;
     if (g.mode === 'roll') { this.point(dt); if (dt > 0 && this.i >= 0 && this.step !== 'done') this.work(dt); }
-    if (this.on) this.g.sb.guns.flash(V(0.12, 0.3, 0.14).applyQuaternion(this.root.quaternion).add(this.at), 0.2, this.place ? 0.08 : 0.34); // a warm lamp over your hands
+    if (this.on) this.g.sb.guns.flash(this.lampAt(), 0.2, this.place ? 0.3 : 0.72); // a warm lamp over your hands
     // Leaning in over the table
     this.camK = Math.min(1, this.camK + dt * 1.6); const C = g.camera, k = sm(this.camK), near = ['place', 'fill', 'shape', 'tuck', 'lick', 'seal', 'pack', 'twist', 'done'].includes(this.step) ? 1 : 0, zk = (this.zoomK = (this.zoomK || 0) + ((this.step === 'done' ? 0.45 : near) - (this.zoomK || 0)) * Math.min(1, dt * 3.5)), side = this.step === 'done' || this.step === 'pick' ? -0.045 : 0, [from, to] = this.view(dt) || [V(side, lerp(0.25, 0.15, zk), lerp(0.2, 0.128, zk)), V(side, 0, lerp(0.018, 0.02, zk))], w = from.applyQuaternion(this.root.quaternion).add(this.at), look = to.applyQuaternion(this.root.quaternion).add(this.at), M = new THREE.Matrix4().lookAt(w, look, V(0, 1, 0)), q = new THREE.Quaternion().setFromRotationMatrix(M); C.position.lerp(w, k); C.quaternion.slerp(q, k); C.fov = lerp(C.fov, 46, k); C.updateProjectionMatrix(); C.updateMatrixWorld(); g.dirOf(C); (this.eye ||= new THREE.PerspectiveCamera()).copy(C, false); this.draw(dt); if (this.step !== 'pick' && this.step !== 'done') this.hands(dt); else for (const s of ['R', 'L']) g.sb.guns.arms[s].hide();
+    const A = g.sb.guns; A.vm.updateMatrixWorld(true); (RollTable.lamp ||= new Lamp()).draw(g.renderer, this.lampAt(), this.at, this.place ? [this.root] : [g.table.root, g.bong.root], [A.arms.R, A.arms.L], this.place ? 78 : 66);
   }
   /** Another activity can put the camera somewhere else: [from, to] in the table's frame. */
   view() { return null; }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { patch, FILL } from '../core/materials.js';
+import { SHADE, SHADE_HEAD, SHADED } from './desk.js';
 import { BUMP } from '../world/cast.js';
 import { frameQuat } from '../world/anim.js';
 
@@ -20,9 +21,12 @@ export const HANDS = {
   palm: { f: [[0.18, 0.25, 0.15], [0.2, 0.28, 0.16], [0.24, 0.3, 0.18], [0.28, 0.34, 0.2]], t: [0.1, 0.1, 0.1], fan: 0.15 },
 };
 const VERT = 'attribute vec4 aBoneI, aBoneW; attribute float aKind; uniform vec4 uArm[51]; varying float vKind; varying vec2 vPuv;';
+const SKIN = 'vec4 r0 = vec4(0.), r1 = vec4(0.), r2 = vec4(0.); for (int k = 0; k < 4; k++) { float w = aBoneW[k]; int c = int(aBoneI[k] + .5) * 3; r0 += w * uArm[c]; r1 += w * uArm[c + 1]; r2 += w * uArm[c + 2]; } vec4 q = vec4(position, 1.); transformed = vec3(dot(r0, q), dot(r1, q), dot(r2, q));';
 const BEGIN = /* glsl */`
-{ vec4 r0 = vec4(0.), r1 = vec4(0.), r2 = vec4(0.); for (int k = 0; k < 4; k++) { float w = aBoneW[k]; int c = int(aBoneI[k] + .5) * 3; r0 += w * uArm[c]; r1 += w * uArm[c + 1]; r2 += w * uArm[c + 2]; } vec4 q = vec4(position, 1.); transformed = vec3(dot(r0, q), dot(r1, q), dot(r2, q));
+{ ${SKIN}
   vec3 rn = normalMatrix * vec3(dot(r0.xyz, normal), dot(r1.xyz, normal), dot(r2.xyz, normal)); transformedNormal = rn; vNormal = normalize(rn); vKind = aKind; vPuv = uv; }`;
+/** The same arm for the lamp over a table, which only wants to know where it is. */
+export const CAST = [VERT, `{ ${SKIN} }`];
 const FRAG = /* glsl */`{ vec4 t = texture2D(uTex, vPuv); diffuseColor.rgb = vKind > .5 ? mix(t.rgb, uDye * (t.rgb / .305), smoothstep(.9, .7, t.a)) : mix(vec3(dot(t.rgb, vec3(.3, .5, .2))), t.rgb, .78) * vec3(1., .98, .97); float nail = smoothstep(.62, .8, dot(t.rgb, vec3(.33))) * step(vKind, .5); roughT = vKind > .5 ? .88 : mix(.5, .32, nail); glowT += diffuseColor.rgb * uFill * (vKind > .5 ? vec3(1.) : vec3(1.35, .95, .85)); }`;
 
 /** One first-person arm. Rest pose: wrist at the origin, fingers along -z, palm facing the body's middle, thumb up. */
@@ -30,7 +34,7 @@ export class Arm {
   constructor(src, left, parent) {
     const m = left ? -1 : 1, F = 17, n = src.v, g = new THREE.BufferGeometry(), S = src.verts, take = (o, s, f = (x) => x) => { const a = new Float32Array(n * s); for (let k = 0; k < n; k++) for (let i = 0; i < s; i++) a[k * s + i] = f(S[k * F + o + i], i); return new THREE.BufferAttribute(a, s); }, flip = (x, i) => (i ? x : x * m);
     g.setAttribute('position', take(0, 3, flip)); g.setAttribute('normal', take(3, 3, flip)); g.setAttribute('uv', take(6, 2)); g.setAttribute('aKind', take(8, 1)); g.setAttribute('aBoneI', take(9, 4)); g.setAttribute('aBoneW', take(13, 4)); { const K = g.attributes.aKind.array, I = g.attributes.aBoneI.array, W = g.attributes.aBoneW.array; for (let k = 0; k < n; k++) if (K[k] > 0.5) { I.fill(0, k * 4, k * 4 + 4); W.fill(0, k * 4, k * 4 + 4); W[k * 4] = 1; const Z = g.attributes.position.array; Z[k * 3 + 2] = Math.max(Z[k * 3 + 2], 0.022); } } const ix = new Uint32Array(src.index); if (left) for (let k = 0; k < ix.length; k += 3) { const t = ix[k]; ix[k] = ix[k + 1]; ix[k + 1] = t; } g.setIndex(new THREE.BufferAttribute(ix, 1));
-    this.u = Array.from({ length: 51 }, () => new THREE.Vector4()); this.dye = { value: new THREE.Color('#5b6672') }; const mat = patch(new THREE.MeshStandardMaterial(), { key: 'arm', loose: 1, vertHead: VERT, begin: BEGIN, fragHead: 'uniform sampler2D uTex, uTexN; uniform vec3 uDye; uniform float uFill; varying float vKind; varying vec2 vPuv;', frag: FRAG, sss: ['skin', 'vKind < .5'], normal: BUMP('texture2D(uTexN, vPuv)', 'vPuv', '.3'), uniforms: { uArm: { value: this.u }, uTex: { value: src.map }, uTexN: { value: src.bump }, uDye: this.dye, uFill: FILL } });
+    this.u = Array.from({ length: 51 }, () => new THREE.Vector4()); this.dye = { value: new THREE.Color('#5b6672') }; const mat = patch(new THREE.MeshStandardMaterial(), { key: 'arm', loose: 1, vertHead: VERT, begin: BEGIN, fragHead: 'uniform sampler2D uTex, uTexN; uniform vec3 uDye; uniform float uFill; varying float vKind; varying vec2 vPuv;' + SHADE_HEAD, shine: SHADED, frag: FRAG, sss: ['skin', 'vKind < .5'], normal: BUMP('texture2D(uTexN, vPuv)', 'vPuv', '.3'), uniforms: { ...SHADE, uArm: { value: this.u }, uTex: { value: src.map }, uTexN: { value: src.bump }, uDye: this.dye, uFill: FILL } });
     this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.visible = false; parent.add(this.mesh); this.m = m; this.J = src.joints.map(([x, y, z]) => V(x * m, y, z)); this.tips = src.tips.map(([x, y, z]) => V(x * m, y, z)); this.cur = structuredClone(HANDS.rest); this.pos = V(); this.quat = Q();
     // Bend axis of every finger joint, from the direction of the bone that follows it.
     const palm = V(-m, 0, 0); this.ax = []; for (let f = 0; f < 5; f++) for (let k = 0; k < 3; k++) { const a = this.J[2 + f * 3 + k], b = k < 2 ? this.J[3 + f * 3 + k] : this.tips[f], d = b.clone().sub(a).normalize(); this.ax.push(f ? d.clone().cross(palm).normalize() : d.clone().cross(k ? V(-m * 0.55, -0.8, -0.25) : V(m * 0.35, -0.45, -1)).normalize()); } this.fanAx = palm; this.elbow = this.J[0].clone(); this.len = this.elbow.length();
