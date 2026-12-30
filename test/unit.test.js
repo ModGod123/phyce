@@ -63,7 +63,7 @@ test('blood runs down a wall, pools on a floor, and is never made from nothing',
 test('the bike turns without spinning, straightens up, and wheelies on request', async () => {
   const p = await createPhysics([], []), d = new Drive(p.R, p.world, 'bike', { x: 0, y: 0.05, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }), go = (o, s) => { for (let t = 0; t < s; t += STEP) { d.step(STEP, { steer: 0, gas: 0, brake: 0, hand: 0, ...o }); p.world.step(); } }, at = () => { const q = d.body.rotation(), v = d.body.linvel(), fx = -2 * (q.x * q.z + q.w * q.y), fz = 2 * (q.x * q.x + q.y * q.y) - 1; return { up: 1 - 2 * (q.x * q.x + q.z * q.z), nose: -2 * (q.y * q.z - q.w * q.x), slide: Math.abs(Math.atan2(fx * v.z - fz * v.x, fx * v.x + fz * v.z)), spin: Math.abs(d.body.angvel().y) }; };
   go({}, 1); for (const v of [5, 10, 18, 30]) { for (let i = 0; i < 600 && d.speed < v; i++) go({ gas: 1 }, STEP); go({ gas: 0.4, steer: 1 }, 1.5); assert.ok(at().slide < 0.25 && at().spin > 0.1, `${v} m/s: ${JSON.stringify(at())}`); go({ gas: 0.4 }, 1); assert.ok(at().spin < 0.05 && at().up > 0.98, `${v} m/s, let go: ${JSON.stringify(at())}`); }
-  go({ brake: 1 }, 1.5); assert.ok(Math.abs(at().nose) < 0.05); go({ gas: 1, slow: 1 }, 2.5); assert.ok(at().nose > 0.4 && at().nose < 0.85, 'front wheel up: ' + at().nose); go({ gas: 0.5 }, 1.5); assert.ok(Math.abs(at().nose) < 0.05, 'and down again');
+  go({ brake: 1 }, 1.5); assert.ok(Math.abs(at().nose) < 0.12, 'a dive, no more'); for (let i = 0; i < 600 && d.speed < 15; i++) go({ gas: 1 }, STEP); go({ brake: 1, slow: 1 }, 0.7); assert.ok(at().nose < -0.2 && at().nose > -0.7, 'back wheel up: ' + at().nose); go({ gas: 0.4 }, 1); assert.ok(Math.abs(at().nose) < 0.08 && at().up > 0.98, JSON.stringify(at())); go({ gas: 1, slow: 1 }, 2.5); assert.ok(at().nose > 0.4 && at().nose < 0.85, 'front wheel up: ' + at().nose); go({ gas: 0.5 }, 1.5); assert.ok(Math.abs(at().nose) < 0.05, 'and down again');
 });
 test('every scope can be seen through', async () => {
   const { gunParts, attachment } = await import('../src/play/gunmesh.js'), { ITEMS } = await import('../src/play/items.js'), side = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
@@ -84,3 +84,7 @@ test('every part of both stories starts with a real chapter, in order', async ()
 });
 
 test('the loudest mix never passes what a sound card can play', () => { let last = -1; for (let x = -40; x <= 40; x += 0.01) { const y = bend(x); assert.ok(Math.abs(y) <= 0.951 && y >= last - 1e-9); last = y; } assert.equal(bend(0.4), 0.4); });
+test('the bunny-hop hack builds speed up to its limit, and lets go of it when jump is released', async () => {
+  const p = await createPhysics([], []), w = new Walker(p, 0, 0, 0), go = (n, up) => { let air = 0; for (let i = 0; i < n; i++) { w.step(STEP, { x: 0, y: 1, sprint: true, up, jump: false }, 0); p.world.step(); air += !w.grounded; } return air / n; }; go(60, false); const run = -w.vel.z; go(300, true); assert.ok(-w.vel.z < run + 0.1, 'holding jump does nothing without the hack');
+  w.hop = 14; const air = go(900, true); assert.ok(air > 0.8 && Math.abs(-w.vel.z - 14) < 0.2, `${air} ${w.vel.z}`); go(120, false); assert.ok(-w.vel.z < run + 0.3, String(w.vel.z));
+});

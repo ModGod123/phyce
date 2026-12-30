@@ -50,10 +50,18 @@ export function carton(id, left = BITES) {
 }
 /** For pictures, shops and the pavement: lid open, full. */
 export const served = (id) => { const G = carton(id); for (let i = 0; i < 4; i++) lid(G, i, OPEN); return G.build(); };
-/** Two chopsticks closed on nothing: tips at the origin, handles towards +z. */
-export function sticks() { const G = new Craft(); for (const s of [-1, 1]) { G.tb({ color: '#d8b06a', rough: 0.45 }, [s * 0.0014, 0, 0], [s * 0.0065, s * 0.002, 0.205], 0.0014, 0.0029, 9); G.tb({ color: '#a3202c', rough: 0.35 }, [s * 0.0056, s * 0.0017, 0.168], [s * 0.0066, s * 0.002, 0.206], 0.00275, 0.00305, 9); } return G.build(); }
+/** Two chopsticks closed on nothing: tips at the origin, handles towards +z. Or just one side of the pair. */
+export function sticks(sides = [-1, 1]) { const G = new Craft(); for (const s of sides) { G.tb({ color: '#d8b06a', rough: 0.45 }, [s * 0.0014, 0, 0], [s * 0.0065, s * 0.002, 0.205], 0.0014, 0.0029, 9); G.tb({ color: '#a3202c', rough: 0.35 }, [s * 0.0056, s * 0.0017, 0.168], [s * 0.0066, s * 0.002, 0.206], 0.00275, 0.00305, 9); } return G.build(); }
 /** What the chopsticks come up with. */
 export function morsel(id) {
   const G = new Craft(); if (id === 'lomein') for (let k = 0; k < 9; k++) { const x = (k - 4) * 0.0016, l = 0.03 + rnd(k) * 0.028; let p = [x, 0.004, 0]; for (let q = 1; q < 7; q++) { const n = [x + 0.002 * Math.sin(q + k), 0.004 - (l * q) / 6, 0.004 * Math.sin(q * 0.9 + k * 1.7)]; G.tb({ color: k % 2 ? '#d9a04a' : '#c98a3a', rough: 0.22 }, p, n, 0.0016, 0.0016, 6); p = n; } }
   else if (id === 'orange') { G.mid = [0, 0, 0]; G.set({ color: '#d4701e', rough: 0.32 }).grid((u, v) => { const a = u * 6.2832, b = v * 3.1416, q = 0.0105 * (1 + 0.13 * Math.sin(a * 3) * Math.sin(b * 4)); return [Math.cos(a) * Math.sin(b) * q, Math.cos(b) * q * 0.85, Math.sin(a) * Math.sin(b) * q]; }, 16, 10, [0, 1, 0.01, 0.99]); } else { rice(G, -0.004, [0.011, 0.009], 34, ['#e9cf94', '#dcb978', '#f0dcae']); G.set({ color: '#5fa03a', rough: 0.3 }).sphere(0.003, 0.004, 0.002, 0.003, 8); } return G.build();
+}
+/** One flick of Chow Chow Mein: a few long noodles lying roughly along z, each with its own wander, and a bit of green caught in them. */
+export function strands() {
+  const G = new Craft(); for (let k = 0; k < 5; k++) { let a = (rnd(k * 7) - 0.5) * 1.4, p = [(rnd(k + 3) - 0.5) * 0.04, 0, -0.11 + rnd(k * 3) * 0.05]; for (let q = 1; q < 12; q++) { a = a * 0.86 + (rnd(k * 31 + q * 5) - 0.5) * 2.3; const n = [p[0] + Math.sin(a) * 0.02, 0.006 * Math.sin(q * 0.9 + k * 2), p[2] + Math.cos(a) * 0.02]; G.tb({ color: ['#e0a648', '#cf923c', '#ecb95c', '#c08030', '#d99b40'][k], rough: 0.2 }, p, n, 0.0036, 0.0036, 7); p = n; } } for (const [x, z, c] of [[0.02, 0.04, '#6f9a34'], [-0.022, -0.05, '#e2762a']]) G.tb({ color: c, rough: 0.3 }, [x, 0.004, z], [x + 0.012, 0.006, z + 0.014], 0.0048, 0.003, 7); return G.build();
+}
+/** Noodles wound round and round into a ball, wrapped about y. */
+export function tangle() {
+  const G = new Craft(); for (let k = 0; k < 15; k++) { const r = 0.017 + rnd(k) * 0.011, ta = (rnd(k * 3) - 0.5) * 1.5, tb = (rnd(k * 5) - 0.5) * 1.5, h = (rnd(k * 7) - 0.5) * 0.02; let p = null; for (let q = 0; q <= 14; q++) { const a = (q / 14) * 6.2832 * 0.94 + k, w = r * (1 + 0.12 * Math.sin(a * 3 + k)), n = [Math.cos(a) * w, h + Math.cos(a) * w * ta * 0.6 + Math.sin(a) * w * tb * 0.6, Math.sin(a) * w]; if (p) G.tb({ color: ['#e0a648', '#cf923c', '#ecb95c', '#c08030'][k % 4], rough: 0.2 }, p, n, 0.0021, 0.0021, 6); p = n; } } for (let k = 0; k < 3; k++) { const a = k * 2.1; G.tb({ color: k ? '#6f9a34' : '#e2762a', rough: 0.3 }, [Math.cos(a) * 0.024, 0.004 * k, Math.sin(a) * 0.024], [Math.cos(a + 0.5) * 0.026, 0.004 * k + 0.004, Math.sin(a + 0.5) * 0.026], 0.0028, 0.002, 6); } return G.build();
 }

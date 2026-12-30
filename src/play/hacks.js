@@ -1,8 +1,8 @@
 import { SHOP_NAMES } from '../world/stores.js';
 import * as THREE from 'three';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = THREE.MathUtils.clamp;
-export const hackDefaults = () => ({ esp: false, boxes: true, bones: false, names: true, health: true, cars: false, lines: false, items: false, range: 150, aim: false, aimWhen: 'aim', cone: 14, smooth: 0.55, part: 'head', who: 'all', sight: true, circle: true, trigger: false, delay: 0.05, noRecoil: false, noSpread: false, silent: false, radar: false, places: false, blink: false, aura: false, reach: 6, loot: false, drip: false, spin: false, tag: false });
-export const HACK_RANGES = { range: [30, 300], cone: [2, 90], smooth: [0.05, 1], delay: [0, 0.5], reach: [2, 25] };
+export const hackDefaults = () => ({ esp: false, boxes: true, bones: false, names: true, health: true, cars: false, lines: false, items: false, range: 150, aim: false, aimWhen: 'aim', cone: 14, smooth: 0.55, part: 'head', who: 'all', sight: true, circle: true, trigger: false, delay: 0.05, noRecoil: false, noSpread: false, silent: false, radar: false, places: false, blink: false, aura: false, reach: 6, loot: false, drip: false, spin: false, tag: false, hop: false, hopTop: 16 });
+export const HACK_RANGES = { range: [30, 300], cone: [2, 90], smooth: [0.05, 1], delay: [0, 0.5], reach: [2, 25], hopTop: [7, 40] };
 // Lines of the stick figure, as pairs of bones.
 const BONES = [[4, 3], [3, 2], [2, 0], [2, 6], [6, 7], [7, 8], [2, 15], [15, 16], [16, 17], [0, 11], [11, 12], [12, 13], [0, 20], [20, 21], [21, 22]];
 const KIND = { cop: ['Police', '#6fa8ff'], gang: ['Gang', '#ff8a3d'], mad: ['Hostile', '#ff3d4f'], wiz: ['Wizard', '#c58bff'], civ: ['Civilian', '#f2f4f7'] };

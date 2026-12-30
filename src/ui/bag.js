@@ -5,7 +5,7 @@ import { fittings, pictures, pocketTabs, portrait, yartFits } from './dock.js';
 import { FITS, modDefaults } from '../play/mods.js';
 
 const KIND = { gun: 'Weapon', throw: 'Thrown weapon', smoke: 'To smoke', bong: 'To smoke', eat: 'To take', meal: 'Food', melee: 'Close combat', roll: 'Supplies', cart: 'Cartridge' };
-const USE = { gun: 'Left click fires, right click aims, R reloads.', throw: 'Click to pull the pin and throw.', smoke: 'Click to light it, click again for the next drag.', bong: 'Click for a hit. It never runs out.', eat: 'Click to take it.', meal: 'Click to open the box, then click for each bite.', melee: 'Click to swing.', roll: 'Click to roll a joint.', cart: 'Hold one, walk up to somebody and press F to sell it. To smoke one, hold a battery and press R.' };
+const USE = { gun: 'Left click fires, right click aims, R reloads.', throw: 'Click to pull the pin and throw.', smoke: 'Click to light it, click again for the next drag.', bong: 'Hold to pull, let go to clear it. A longer pull is a bigger hit. It never runs out.', eat: 'Click to take it.', meal: 'Click to open the box, then click for each bite.', melee: 'Click to swing.', roll: 'Click to roll a joint.', cart: 'Hold one, walk up to somebody and press F to sell it. To smoke one, hold a battery and press R.' };
 // Bars for a weapon: how hard, how fast, how steady, how many rounds.
 const STATS = (d) => (d.cls === 'gun' ? [['Damage', d.rocket || d.lob ? 1 : (d.dmg * (d.pellets || 1)) / 160], ['Fire rate', d.rpm / 900], ['Accuracy', 1 - Math.min(1, d.spread / 0.05)], ['Rounds', d.mag / 60]] : d.cls === 'melee' && d.pace ? [['Damage', (d.blunt || d.blade) / 45], ['Speed', 0.3 / d.pace]] : []);
 const GROUPS = ['gun', 'melee', 'throw', 'smoke', 'cart', 'bong', 'roll', 'eat', 'meal'];
