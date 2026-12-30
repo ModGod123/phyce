@@ -154,7 +154,7 @@ export class BongTable extends RollTable {
     if (st !== 'draw') this.draws = (this.draws || 0) * Math.exp(-dt * 6); this.push = Math.max(0, this.push - dt * 4.2);
   }
   /** Smoke out of your mouth, towards wherever the pointer is. */
-  puffs(n, k) { this.owed = (this.owed || 0) + n; const C = this.eye || this.g.camera, d = this.aimAt(), o = C.position.clone().addScaledVector(d, 0.2).add(V(0, -0.075, 0)); while (this.owed > 1) { this.owed--; const s = (0.9 + Math.random() * 0.6) * k, j = () => (Math.random() - 0.5) * 0.34 * k; this.g.parts.puff(o.x, o.y, o.z, d.x * s + j(), d.y * s + j() + 0.05, d.z * s + j(), 0.055, 0.3, 2 + Math.random() * 1.5, 0, -0.1, 9); } }
+  puffs(n, k) { this.owed = (this.owed || 0) + n; const C = this.eye || this.g.camera, d = this.aimAt(), o = C.position.clone().addScaledVector(d, 0.2).add(V(0, -0.075, 0)); while (this.owed > 1) { this.owed--; const s = (0.9 + Math.random() * 0.6) * k, j = () => (Math.random() - 0.5) * 0.34 * k; this.g.breath(o, V(d.x * s * 1.5 + j(), d.y * s * 1.5 + j() + 0.04, d.z * s * 1.5 + j()), 0.034, 0.21 * k); } }
   aimAt() { this.ray.setFromCamera({ x: this.mx || 0, y: this.my || 0 }, this.eye || this.g.camera); return this.ray.ray.direction.clone(); }
   ring() { const r = this.rings.find((q) => !q.visible) || this.rings[0], d = this.aimAt(), C = this.eye || this.g.camera; r.visible = true; r.t = 0; r.v = d.clone().multiplyScalar(0.62); r.position.copy(C.position).addScaledVector(d, 0.24).add(V(0, -0.05, 0)); r.lookAt(r.position.clone().add(d)); this.lungs = Math.max(0, this.lungs - 0.05); this.g.audio.hit('steps', 500, 1, 0.08, 0.5); }
 

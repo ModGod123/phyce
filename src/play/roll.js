@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Craft } from './goods.js';
+import { gradeOf, SIZES, stick, tag } from './stick.js';
 import { L } from '../core/geo.js';
 import { bud, deskMaterial, flake, flowerMaterial, Lamp, SHADE } from './desk.js';
 import { STRAINS, FLOWERS } from './items.js';
@@ -10,14 +11,8 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), E = (x, y, z) => 
 /** Where the tray sits, in its own frame: x to your right, y up, z towards you. Everything below is in metres at real size. */
 export const TABLE = V(ROOM.x + 0.2, ROOM.y + 0.4125, ROOM.z + 0.2), TOP = 0.0045, JAR = V(-0.122, TOP, -0.062), MILL = V(0.112, TOP, -0.052), PACK = V(0.112, TOP, 0.052), CARD = V(-0.122, TOP, 0.05), MID = V(0, TOP, 0.012);
 /** The three things you can roll. L and W are the paper, r the filter, fat how much wider the far end is. */
-export const SIZES = {
-  single: { name: 'Classic', about: 'A short paper, quick to roll', gives: 'joint', L: 0.078, W: 0.038, r: 0.0034, fat: 0.0019, need: 230, puffs: 5, color: '#f6f0e0', gum: '#e9dcb8' },
-  king: { name: 'King size', about: 'Long and slim, for sharing', gives: 'joint', L: 0.108, W: 0.046, r: 0.0036, fat: 0.0031, need: 360, puffs: 8, color: '#e9d8b4', gum: '#cdb788' },
-  blunt: { name: 'Blunt wrap', about: 'Thick brown leaf that burns slowly', gives: 'blunt', L: 0.104, W: 0.056, r: 0.0046, fat: 0.0034, need: 470, puffs: 9, color: '#9a6640', gum: '#7b4c2b' },
-  dutch: { name: 'Dutchie', about: 'A whole cigar, split, emptied and rolled back up. Fat, dark and slow', gives: 'blunt', L: 0.11, W: 0.064, r: 0.0052, fat: 0.004, need: 540, puffs: 12, color: '#6b3f22', gum: '#4f2c17' },
-};
+export { SIZES };
 const N = 26, STEP_NAMES = { bud: 'Break it up', grind: 'Grind', tip: 'Roll the filter', paper: 'Lay the paper', place: 'Set the filter', fill: 'Fill', shape: 'Shape it', tuck: 'Tuck', lick: 'Lick', seal: 'Seal', pack: 'Pack', twist: 'Twist' };
-const SAY = [[0.9, 'A museum piece'], [0.77, 'Beautifully rolled'], [0.62, 'A proper joint'], [0.45, 'It’ll smoke'], [0.28, 'A bit of a canoe'], [0, 'A twig with ambitions']];
 /** How well a value sits inside a band: 1 inside, falling off over `soft` outside it. */
 export const band = (v, lo, hi, soft) => clamp(1 - Math.max(0, lo - v, v - hi) / soft, 0, 1);
 export const grade = (s) => ({ grind: band(s.turns, 5, 9.5, 4.5), filter: clamp(1 - s.tipOff / 0.012, 0, 1), fill: clamp(1 - s.uneven * 1.7, 0, 1) * clamp(s.amount / 0.72, 0.3, 1), tight: band(s.tight, 0.72, 1.06, 0.55), tuck: clamp(1 - s.slips * 0.28, 0, 1), gum: clamp(s.wet, 0, 1) * clamp(2 - s.soggy, 0.35, 1), seal: s.sealed, pack: band(s.taps, 3, 6, 4), twist: band(s.wound, 1.4, 3.6, 1.6) });
@@ -69,7 +64,7 @@ export class RollTable {
   get order() { return Object.keys(STEP_NAMES); }
   next() { const o = this.order; this.i++; if (this.i >= o.length) { this.finish(); return; } this.step = o[this.i]; this.held = null; this.p.down = false; if (this.step === 'shape') this.sortBits(); this.g.audio.click(1); this.g.emit('roll'); }
   finish() {
-    this.step = 'done'; const g = this.g, G = grade(this.s), q = total(G), S = this.S, id = S.gives; this.done = { q, parts: G, name: SAY.find(([v]) => q >= v)[1], strain: STRAINS[this.strain].name, size: S.name }; g.sb.guns.give(id, 1); const v = g.sb.guns.inv; (v.rolled ||= []).push({ id, q: +q.toFixed(3), strain: this.strain, puffs: S.puffs, tight: +this.s.tight.toFixed(2), seal: +this.s.sealed.toFixed(2) }); if (v.rolled.length > 60) v.rolled.shift(); this.best = Math.max(this.best || 0, q); g.audio.chime(); g.emit('roll');
+    this.step = 'done'; const g = this.g, G = grade(this.s), q = total(G), S = this.S, id = S.gives; this.done = { q, parts: G, name: gradeOf(q)[1], strain: STRAINS[this.strain].name, size: S.name }; { const s = this.s, G2 = g.sb.guns, r = stick(G2.inv, { size: this.size, strain: this.strain, q, tight: s.tight, seal: s.sealed, lumps: clamp(s.uneven * 1.6 + (1 - q) * 0.25, 0, 1), twist: s.wound, own: true }); G2.stash(r); this.done.tag = `${tag(r)}, grade ${gradeOf(q)[2]}`; } this.best = Math.max(this.best || 0, q); g.audio.chime(); g.emit('roll');
   }
   /** Smoke what you just made, there on the couch. */
   light() { const g = this.g; this.end(); g.sb.guns.equip(this.S.gives); }

@@ -11,7 +11,12 @@ import { ACTS } from '../src/deal/acts.js';
 import { cartPrice, fitCart, nextCart, pull, swapBattery } from '../src/play/yart.js';
 import { grade, total } from '../src/play/roll.js';
 import { grade as gradeBong, total as totalBong, harsh } from '../src/play/bong.js';
-import { wheeze } from '../src/play/goods.js';
+import { disposable, goods } from '../src/play/goods.js';
+import { DRUGS } from '../src/play/drugs.js';
+import { TAKE, how } from '../src/play/using.js';
+import { WHEN, drops, swap } from '../src/play/reload.js';
+import { gradeOf, pile, settle, smokes, stick, toTop } from '../src/play/stick.js';
+import { Haze } from '../src/play/smoke.js';
 import { Body, cleanInv, invDefaults, stow, subDefaults, SUBSTANCES, ITEMS, ORDER, HOT, itemGeometry, STRAINS } from '../src/play/items.js';
 import { gunParts } from '../src/play/gunmesh.js';
 import { pose, PLAIN, bend, pace } from '../src/world/anim.js';
@@ -111,7 +116,7 @@ test('every flower is a different high', () => {
   const two = new Body(subDefaults()); two.take('joint', 0.3, 1, 'lemon'); two.take('joint', 0.3, 1, 'couch'); assert.equal(two.taken.length, 2, 'smoking two flowers keeps both');
 });
 test('a WHEEZE hits twice as hard as a vape, and every face it pulls is a real model', () => {
-  for (const id of ['wheezepink', 'wheezemango']) { const d = ITEMS[id]; assert.equal(d.gain, ITEMS.vape.gain * 2); assert.equal(d.cloud, ITEMS.vape.cloud * 2); for (let k = 0; k < 4; k++) { const a = wheeze(id, k).attributes; assert.ok(a.position.count > 1000 && [a.position, a.normal].every((q) => q.array.every(Number.isFinite)), id + k); } }
+  for (const id of ['wheezepink', 'wheezemango', 'pufferpink', 'puffergrape']) { const d = ITEMS[id]; assert.equal(d.gain, ITEMS.vape.gain * 2); assert.equal(d.cloud, ITEMS.vape.cloud * 2); for (let k = 0; k < 4; k++) { const a = disposable(id, k).attributes; assert.ok(a.position.count > 1000 && [a.position, a.normal].every((q) => q.array.every(Number.isFinite)), id + k); } }
 });
 test('carts and batteries: saves are checked, carts swap without being lost, and oil runs out', () => {
   const inv = cleanInv({ have: { yart: 1, yartpen: 1, cart: 9 }, carts: [{ strain: 'ogkush', oil: 7 }, { strain: 'constructor', oil: 1 }, { strain: 'sour', oil: 0.5 }, { strain: 'sour', oil: 'x' }], yarts: { yart: { shell: 'toString', tip: 'gold', heat: 9, cart: { strain: 'widow', oil: 0.1 } } } });
@@ -120,4 +125,22 @@ test('carts and batteries: saves are checked, carts swap without being lost, and
   const was = all(); fitCart(G, 'yart', 1); assert.equal(inv.yarts.yart.cart.strain, 'sour'); assert.equal(all(), was); swapBattery(G, 'yart', 'yartpen'); assert.equal(inv.yarts.yart.cart, null); assert.equal(inv.yarts.yartpen.cart.strain, 'sour'); assert.equal(all(), was); nextCart(G, 'yart'); assert.equal(all(), was); assert.equal(inv.have.cart, inv.carts.length);
   let n = 0; while (inv.yarts.yartpen.cart && n < 99) { assert.ok(pull(G, 'yartpen') > 0); n++; } assert.equal(n, 10); assert.equal(pull(G, 'yartpen'), 0); assert.ok(cartPrice({ strain: 'sour', oil: 1 }) > cartPrice({ strain: 'sour', oil: 0.3 }));
   for (const id of ['yart', 'yartpen', 'cart']) { const p = itemGeometry(id).attributes.position.array; assert.ok(p.length > 3000 && p.every(Number.isFinite), id); }
+});
+
+test('every rolled joint is its own: numbers never repeat, the top one is used, and its grade and looks are kept', () => {
+  const v = invDefaults(); v.have.joint = 0; const a = stick(v, { size: 'king', strain: 'gg4', q: 0.95 }), b = stick(v, { size: 'single', strain: 'lemon', q: 0.2 }), c = stick(v, { size: 'blunt', strain: 'haze', q: 0.6 }); v.rolled = [a, b, c]; v.have.joint = 2; v.have.blunt = 1; v.cells[0] = 'joint'; v.cells[1] = 'blunt';
+  assert.equal(new Set([a.uid, b.uid, c.uid]).size, 3); assert.equal(pile(v, 'joint').at(-1).uid, b.uid); toTop(v, a); assert.equal(pile(v, 'joint').at(-1).uid, a.uid); assert.notEqual(gradeOf(a.q)[2], gradeOf(b.q)[2]); assert.ok(smokes(a).pull > smokes(b).pull, 'a better one hits better');
+  a.burn = 0.4; const w = cleanInv(JSON.parse(JSON.stringify(v))), top = pile(w, 'joint').at(-1); assert.deepEqual([top.uid, top.strain, top.size, top.burn, +top.q.toFixed(2)], [a.uid, 'gg4', 'king', 0.4, 0.95]); assert.ok(stick(w, { size: 'king', q: 0.5 }).uid > Math.max(a.uid, b.uid, c.uid), 'numbers go on after a load');
+  w.have.joint = 4; settle(w); assert.equal(pile(w, 'joint').length, 4); assert.equal(pile(w, 'joint').at(-1).uid, a.uid, 'bought ones go underneath');
+  const bad = cleanInv({ ...JSON.parse(JSON.stringify(v)), rolled: [{ uid: 'x', id: 'pistol' }, null, { id: 'joint', q: 9, strain: 'nope' }] }); assert.ok(bad.rolled.every((r) => Number.isInteger(r.uid) && r.q <= 1 && STRAINS[r.strain]));
+});
+test('smoke moves up, spreads, thins out and never breaks', () => {
+  const H = new Haze(), [NX, NY, NZ] = [56, 44, 56], V = (x, y, z) => new THREE.Vector3(x, y, z), high = () => { let m = 0, y = 0; for (let k = 0; k < NZ; k++) for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const d = H.d[(k * NY + j) * NX + i]; m += d; y += d * j; } return [m, y / m]; }; H.update(1 / 60, V(0, 1, 0), 0); for (let i = 0; i < 40; i++) { H.emit(V(0, 0.9, -0.2), V(0, 0, -0.6), 0.06, 1, 0.6, null); H.update(1 / 60, V(0, 1, 0), 0); } const [m0, y0] = high(); assert.ok(m0 > 0); for (let i = 0; i < 60; i++) H.update(1 / 60, V(0, 1, 0), 0); const [m1, y1] = high(); assert.ok(m1 < m0 && y1 > y0, `${m0} ${m1} ${y0} ${y1}`); assert.ok(H.d.every(Number.isFinite)); H.clear(); assert.equal(high()[0], 0);
+});
+test('reloads: an empty magazine drops, a part-used one is kept, and the new one always ends up seated', () => {
+  for (const o of [{ drop: true }, { drop: false }, { wheel: true }]) { const e = swap(WHEN.in, o); assert.ok(e.u < 0.01 && e.w < 0.01, JSON.stringify(e)); for (let r = 0; r <= 1; r += 0.01) { const k = swap(r, o); for (const x of ['u', 'w', 'hand', 'tap']) assert.ok(k[x] >= 0 && k[x] <= 1, x); } } assert.equal(drops(ITEMS.pistol, true), true); assert.equal(drops(ITEMS.pistol, false), false); assert.equal(drops(ITEMS.minigun, true), false); assert.equal(swap(0.2, { drop: true }).show, false); assert.equal(swap(0.2, {}).show, true);
+});
+test('drug models are whole, see-through parts come last, and every flavor of oil has its own color', () => {
+  for (const id in DRUGS) { const g = goods(id); for (const k of ['position', 'normal', 'aCol']) assert.ok(g.attributes[k].array.every(Number.isFinite), `${id} ${k}`); if (g.groups.length) assert.equal(g.groups[1].start + g.groups[1].count, g.index.count, id); } assert.ok(goods('bong').groups.length && goods('ketamine').groups.length); const oils = Object.values(STRAINS).map((s) => s.oil); assert.ok(oils.every((c) => /^#[0-9a-f]{6}$/.test(c))); assert.equal(new Set(oils).size, oils.length);
+  for (const id in ITEMS) if (ITEMS[id].cls === 'eat') { const K = TAKE[how(id)]; assert.ok(K.hit < K.end, id); assert.ok(K.at(0).lift < 0.05 && K.at(K.end).lift < 0.05, id); }
 });

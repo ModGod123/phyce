@@ -1,11 +1,18 @@
 import * as THREE from 'three';
-import { patch } from '../core/materials.js'; import { SHADE, SHADE_HEAD, SHADED } from './desk.js';
+import { patch, PROP } from '../core/materials.js'; import { SHADE, SHADE_HEAD, SHADED } from './desk.js';
 /** Real-looking glass: clear when you look straight through it, solid at the edges, with a soft window reflected in it. */
 export const glassMaterial = (color, clear = 0.06, edge = 0.85, side = THREE.DoubleSide, shine = 1) => patch(new THREE.MeshStandardMaterial({ color, roughness: 0.05, metalness: 0, transparent: true, depthWrite: false, side }), {
   loose: 1, key: 'glass', uniforms: { uClear: { value: clear }, uEdge: { value: edge }, uShine: { value: shine } }, fragHead: 'uniform float uClear, uEdge, uShine;',
   frag: `vec3 gv = normalize(cameraPosition - vWorld0), gn = normalize(vN0); float gf = pow(1. - abs(dot(gn, gv)), 2.1); vec3 gr = reflect(-gv, gn * sign(dot(gn, gv) + 1e-5));
     float pane = smoothstep(.2, .1, abs(gr.x - .42)) * smoothstep(.42, .3, abs(gr.y - .3)) * smoothstep(.0, .025, abs(gr.y - .3)) + .35 * smoothstep(.07, .02, abs(gr.x + .62)) * smoothstep(.6, .4, abs(gr.y));
     diffuseColor.a = clamp(mix(uClear, uEdge, gf) + pane * .55 * uShine, 0., 1.); glowT = vec3(.75, .8, .85) * pane * .5 * uShine + diffuseColor.rgb * gf * .16;`,
+});
+/** The same glass for whole items: color, how solid it is face on and at the edges all come from the model. */
+export const clearMaterial = () => patch(new THREE.MeshStandardMaterial({ roughness: 0.05, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide }), {
+  loose: 1, key: 'clear', vertHead: PROP.vertHead, begin: PROP.begin, fragHead: PROP.fragHead,
+  frag: `vec3 gv = normalize(cameraPosition - vWorld0), gn = normalize(vN0); float gf = pow(1. - abs(dot(gn, gv)), 2.1); vec3 gr = reflect(-gv, gn * sign(dot(gn, gv) + 1e-5)); diffuseColor.rgb = vCol;
+    float pane = smoothstep(.2, .1, abs(gr.x - .42)) * smoothstep(.42, .3, abs(gr.y - .3)) * smoothstep(.0, .025, abs(gr.y - .3)) + .35 * smoothstep(.07, .02, abs(gr.x + .62)) * smoothstep(.6, .4, abs(gr.y));
+    diffuseColor.a = clamp(mix(vMat.y, vMat.z, gf) + pane * .5, 0., 1.); glowT = vec3(.75, .8, .85) * pane * .45 + vCol * gf * .12; roughT = .05; metalT = 0.;`,
 });
 /** A smoke ring: thick in the middle of its tube, gone at the edges, and never quite still. */
 export const ringMaterial = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.FrontSide, uniforms: { uK: { value: 0 }, uT: { value: 0 }, uFat: { value: 0 } },

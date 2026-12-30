@@ -50,28 +50,26 @@ export function offer(g) {
 const steel = { color: '#c3c8cc', metal: 0.9, rough: 0.18 }, brassy = { color: '#b98f34', metal: 0.8, rough: 0.3 }, sq = (t, p) => Math.sign(t) * Math.abs(t) ** p, blend = (a, b, k) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
 const RAINBOW = ['#d9b030', '#df7a4a', '#c8409a', '#7a38d8', '#2f62e0', '#1fb4bc'], HOT = ['#58d6ff', '#7dffb0', '#ff6a3a'], TANK = [-0.0245, -0.0485], BASE = -0.0565;
 const shellAt = (y, k) => { const n = k * (RAINBOW.length - 1), i = Math.min(RAINBOW.length - 2, Math.floor(n)); return y.shell === 'rainbow' ? { color: blend(RAINBOW[i], RAINBOW[i + 1], n - i), metal: 0.75, rough: 0.2 } : { color: SHELLS[y.shell][1], metal: { chrome: 0.95, white: 0.02, black: 0.15 }[y.shell] ?? 0.45, rough: { chrome: 0.08, black: 0.45, white: 0.35 }[y.shell] ?? 0.25 }; };
-/** The color of the oil: honey, tinted a little by the flower. */
-export const oilColor = (c) => blend('#e39a1c', STRAINS[c.strain].leaf[0], 0.22);
+/** Every flavor has oil of its own color, so you can tell a cart from across the room. */
+export const oilColor = (c) => STRAINS[c.strain].oil;
 // Three by five dots a letter, for the screen and the name on the front
 const FONT = { 0: '75557', 1: '26227', 2: '71747', 3: '71717', 4: '55711', 5: '74717', 6: '74757', 7: '71122', 8: '75757', 9: '75717', V: '55552', P: '75744', '.': '00002', Y: '55222', A: '25755', R: '65655', T: '72222' };
 function print(G, text, x0, y, z0, size, m) { [...text].forEach((ch, i) => { [...(FONT[ch] || '00000')].forEach((row, r) => { for (let b = 0; b < 3; b++) if (+row & (4 >> b)) G.set(m).box(x0 - (i * 4 + b) * size, y, z0 - r * size, size * 0.96, 0.0002, size * 0.96, { faces: 't' }); }); }); }
-/** A cart. `see` leaves out the glass and the oil, which are drawn as real glass when it is in your hand. */
-function drawCart(G, c, tip, see) {
+/** A cart: glass tank, colored oil, and a mouthpiece you can swap. */
+function drawCart(G, c, tip) {
   const [a, b] = TANK; if (tip === 'metal' || tip === 'gold') { const m = tip === 'gold' ? { color: '#e2ae45', metal: 0.9, rough: 0.2 } : steel; G.turn(m, [[0.0018, 0], [0.0044, 0.0001], [0.0046, 0.0014], [0.0038, 0.006], [0.0034, 0.0105], [0.004, 0.015], [0.0053, 0.0185], [0.0055, 0.0215]], { dir: 'z', n: 30 }); }
-  else if (tip !== 'glass' || !see) mouth(G, { ceramic: { color: '#f2f1ee', rough: 0.3 }, black: { color: '#141518', rough: 0.35 }, glass: { color: '#c9d6d8', rough: 0.06, metal: 0.1 } }[tip]);
+  else if (tip === 'glass') G.pane(() => mouth(G, { color: '#dff0f0', rough: 0.12, metal: 0.92 })); else mouth(G, { ceramic: { color: '#f2f1ee', rough: 0.3 }, black: { color: '#141518', rough: 0.35 } }[tip]);
   G.tb({ color: '#0c0c0d', rough: 0.5 }, [0, 0, -0.0215], [0, 0, -0.0228], 0.00565, 0.00565, 28).tb(steel, [0, 0, -0.0228], [0, 0, a], 0.0055, 0.0055, 28);
-  const f = b + (a - b) * Math.min(1, 0.05 + c.oil * 0.9); if (!see) { if (f < a) G.tb({ color: '#dfe7e8', rough: 0.05, metal: 0.15 }, [0, 0, a], [0, 0, f], 0.0053, 0.0053, 26); G.tb({ color: oilColor(c), rough: 0.06, glow: 0.14 }, [0, 0, f], [0, 0, b], 0.0053, 0.0053, 26).bx({ color: '#8a6a1c', rough: 0.3 }, 0, 0.0052, (a + b) / 2, 0.0016, 0.0005, a - b); }
+  const f = b + (a - b) * Math.min(1, 0.05 + c.oil * 0.9); G.pane(() => { G.tb({ color: oilColor(c), rough: 0.72, metal: 0.92 }, [0, 0, f], [0, 0, b], 0.0049, 0.0049, 30).tb({ color: '#eef6f7', rough: 0.08, metal: 0.8 }, [0, 0, a], [0, 0, b], 0.0055, 0.0055, 34); });
   // The post down the middle, and the wider coil it stands on with its two inlets
   G.tb(brassy, [0, 0, a], [0, 0, b + 0.0095], 0.0013, 0.0013, 14).tb(brassy, [0, 0, b + 0.0098], [0, 0, b], 0.003, 0.0031, 22); for (const x of [-0.0014, 0.0014]) G.tb({ color: '#2a1d08' }, [x, 0.0026, b + 0.0024], [x, 0.00305, b + 0.0024], 0.0006, 0.0006, 10);
-  G.tb(steel, [0, 0, b], [0, 0, b - 0.0012], 0.0058, 0.0058, 28).tb(steel, [0, 0, b - 0.0012], [0, 0, b - 0.0068], 0.0055, 0.0055, 28).tb({ color: STRAINS[c.strain].leaf[1], rough: 0.4 }, [0, 0, b - 0.0026], [0, 0, b - 0.0048], 0.00556, 0.00556, 28); for (let k = 0; k < 4; k++) G.tb(steel, [0, 0, b - 0.0072 - k * 0.0011], [0, 0, b - 0.0078 - k * 0.0011], 0.0036, 0.0036, 18); G.tb(brassy, [0, 0, b - 0.0068], [0, 0, b - 0.0122], 0.0031, 0.0031, 16);
+  G.tb(steel, [0, 0, b], [0, 0, b - 0.0012], 0.0058, 0.0058, 28).tb(steel, [0, 0, b - 0.0012], [0, 0, b - 0.0068], 0.0055, 0.0055, 28).tb({ color: oilColor(c), rough: 0.35 }, [0, 0, b - 0.0026], [0, 0, b - 0.0048], 0.00556, 0.00556, 28); for (let k = 0; k < 4; k++) G.tb(steel, [0, 0, b - 0.0072 - k * 0.0011], [0, 0, b - 0.0078 - k * 0.0011], 0.0036, 0.0036, 18); G.tb(brassy, [0, 0, b - 0.0068], [0, 0, b - 0.0122], 0.0031, 0.0031, 16);
 }
 /** A mouthpiece: round where it meets the tank, flattened for the lips. */
 function mouth(G, m) { G.mid = [0, 0, -0.011]; G.set(m).grid((u, v) => { const t = u * TAU, k = sm(Math.max(0, v - 0.08) / 0.92), cap = Math.sqrt(Math.min(1, Math.max(0, v) / 0.08)); return [sq(Math.cos(t), 0.9) * (0.0044 + 0.0011 * k) * cap, sq(Math.sin(t), 0.9) * (0.0025 + 0.003 * k) * cap, -0.0215 * Math.max(0, v)]; }, 30, 18, [0, 1, 0, 1]); G.mid = null; G.tb({ color: '#050505' }, [0, 0, -0.00005], [0, 0, 0.0001], 0.001, 0.001, 10); }
 const TAU = Math.PI * 2, sm = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
-/** The clear parts of the cart in your hand: the tank and any glass mouthpiece, and the oil inside. */
-export function yartGlass(y) { const c = y.cart ?? y, [a, b] = TANK, G = new Craft(), O = new Craft(), f = b + (a - b) * Math.min(1, 0.05 + c.oil * 0.9); G.tb({}, [0, 0, a], [0, 0, b], 0.0055, 0.0055, 34); if (y.tip === 'glass') mouth(G, {}); O.tb({}, [0, 0, f], [0, 0, b], 0.0049, 0.0049, 30); return [G.build(), O.build()]; }
-export function yartGeometry(id, y = null, see = false) {
-  const G = new Craft(), full = { strain: 'bluedream', oil: 1 }; if (id === 'cart') { drawCart(G, y || full, 'ceramic', see); return G.build(); } y ||= { ...yartDefaults(), cart: full }; const c = y.cart, led = HOT[y.heat]; if (c) drawCart(G, c, y.tip, see);
+export function yartGeometry(id, y = null) {
+  const G = new Craft(), full = { strain: 'bluedream', oil: 1 }; if (id === 'cart') { drawCart(G, y || full, 'ceramic'); return G.build(); } y ||= { ...yartDefaults(), cart: full }; const c = y.cart, led = HOT[y.heat]; if (c) drawCart(G, c, y.tip);
   if (id === 'yartpen') {
     const z0 = BASE, z1 = -0.1385, N = y.shell === 'rainbow' ? 22 : 1; G.tb(steel, [0, 0, z0], [0, 0, z0 - 0.0012], 0.0054, 0.0058, 28); for (let k = 0; k < N; k++) { const at = (q) => z0 - 0.0012 + (z1 + 0.0022 - z0) * (q / N); G.tb(shellAt(y, (k + 0.5) / N), [0, 0, at(k)], [0, 0, at(k + 1)], 0.0058, 0.0058, 34); } G.tb(steel, [0, 0, z1 + 0.001], [0, 0, z1], 0.0058, 0.0053, 28);
     if (!c) G.tb({ color: '#0b0c0e' }, [0, 0, z0], [0, 0, z0 + 0.0002], 0.0037, 0.0037, 16); const pill = (m, r, l, y0, y1) => { for (const e of [-1, 1]) G.tb(m, [0, y0, -0.0735 + e * l], [0, y1, -0.0735 + e * l], r, r * 0.94, 22); G.bx(m, 0, (y0 + y1) / 2, -0.0735, r * 1.97, y1 - y0, l * 2); }; pill({ color: '#6c7074', metal: 0.8, rough: 0.35 }, 0.0029, 0.0032, 0.0044, 0.006); pill(steel, 0.0022, 0.0031, 0.0058, 0.0064); G.bx({ color: led, glow: 1 }, 0, 0.0057, -0.0815, 0.0022, 0.0006, 0.0007); return G.build();

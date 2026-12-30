@@ -3,7 +3,7 @@ const SAY = {
   hands: ['“Okay, okay! Easy.”', '“Please don’t. Take whatever you want.”', '“I’ve got kids, man.”', '“Hands are up! They’re up!”', '“Just… point it somewhere else.”'], run: ['“He’s got a gun!”', '“Nope. No. Nope.”', '“Somebody help!”'], fight: ['“You won’t do it.”', '“Wrong person, pal.”', '“Give me that!”'], grab: ['They knock it out of your hands.'],
   hello: ['“Hey.”', '“Do I know you?”', '“Nice day for it. Whatever it is.”', '“You look like you’ve seen a wizard.”', '“Bus is late again.”', '“I’m walking here.”', '“Mind the potholes on the Flats.”', '“They say the lamps hum if you listen.”', '“Love the jacket.”'], busy: ['“Not now.”', '“I’m late.”', '“Sorry, no change.”'], again: ['“You already said hello.”', '“Are you all right?”', '“This is getting strange.”'], scared: ['“Stay away from me!”', '“I didn’t see anything!”'], drive: ['“Take it! Take the car!”'], bump: ['“Hey!”', '“Watch it.”', '“Excuse you.”', '“Eyes up, friend.”'],
 };
-const LOOT = [['cigarette', 1, 6], ['pill', 1, 2], ['joint', 1, 2], ['vape', 1, 1], ['wheezepink', 1, 1], ['wheezemango', 1, 1], ['brownie', 1, 1], ['lsd', 1, 1]];
+const LOOT = [['cigarette', 1, 6], ['pill', 1, 2], ['joint', 1, 2], ['vape', 1, 1], ['wheezepink', 1, 1], ['wheezemango', 1, 1], ['pufferpink', 1, 1], ['puffergrape', 1, 1], ['brownie', 1, 1], ['lsd', 1, 1]];
 
 /** What ordinary people do when a gun is pointed at them, and when you simply walk up and talk. */
 export class Nerve {

@@ -6,7 +6,7 @@ A first-person and third-person city you can walk and drive, with a hallucinatio
 
 ## Play
 
-Unzip `PHYCE-2.5.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-2.5.0.exe` to install it. Windows 10 or 11, 64-bit, with a dedicated graphics card recommended. The game isn't code-signed, so Windows SmartScreen may ask you to confirm: choose **More info**, then **Run anyway**.
+Unzip `PHYCE-2.6.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-2.6.0.exe` to install it. Windows 10 or 11, 64-bit, with a dedicated graphics card recommended. The game isn't code-signed, so Windows SmartScreen may ask you to confirm: choose **More info**, then **Run anyway**.
 
 | Key | Does |
 | --- | --- |
@@ -29,7 +29,7 @@ Unzip `PHYCE-2.5.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-2.5.0.e
 | G, E, Q | Manual gearbox on or off, shift up, shift down. On foot, E and Q lean |
 | L, H, R | Headlights, horn (siren in a police car), flip the car upright |
 | Left click | Punch, shoot, throw, smoke or take what you're holding |
-| Right click, R, Y | Aim, reload (or flip your car if your hands are empty), fire mode (or, with a joint in your hand, which of your own flowers to light next) |
+| Right click, R, Y | Aim, reload (or flip your car if your hands are empty), fire mode (or, with a joint in your hand, the next one in the pile) |
 | P, U, Esc | Music, hide the interface, pause |
 | Alt + F4 | Quit |
 
@@ -73,17 +73,23 @@ The forest is in `src/story/forest.js`: add a wood to `WOODLANDS`, or an effect 
 
 The red door with the two plant pots, on the east side of the park, is yours in the sandbox too. Press F on the couch to sit. Smoke stays in the room and builds up; enough of it gets you high by itself. The higher you are, the more company you have.
 
-What you roll keeps the flower you rolled it from, and each one is its own high. **Purple Static** is heavy and violet, and hits hurt you a third less. **Lemon Fog** makes you run faster and jump higher. **Old Couch** slows everything down and heals you. There are twenty-four in the jar, each with its own look and its own effect on you. Among them: **OG Kush** steadies your aim, **Blue Dream** lets you float, **Sour Diesel** halves your reloads, **White Widow** slows the world, **Durban Poison** makes you fast, **Acapulco Gold** pays 50% more, **Pineapple Express** triples your punches, **Amnesia Haze** makes the police forget you, **Alaskan Thunderfuck** makes your punches and your guns hit harder, **Jack Herer** speeds up your feet and your reloads, **GG4** takes the edge off every hit, and **Bubba Kush** heals you while nobody hears you. The rolling table says what every one does. It also has four papers: a classic, a king size, a blunt wrap, and a **Dutchie**, a whole cigar leaf split, emptied and rolled back up, which burns longest. Real names, invented effects. The same goes for the bong. Press Y with a joint in your hand to choose which flower to light next.
+What you roll keeps the flower you rolled it from, and each one is its own high. **Purple Static** is heavy and violet, and hits hurt you a third less. **Lemon Fog** makes you run faster and jump higher. **Old Couch** slows everything down and heals you. There are thirty-two in the jar, each with its own look and its own effect on you. Among them: **OG Kush** steadies your aim, **Blue Dream** lets you float, **Sour Diesel** halves your reloads, **White Widow** slows the world, **Durban Poison** makes you fast, **Acapulco Gold** pays 50% more, **Pineapple Express** triples your punches, **Amnesia Haze** makes the police forget you, **Alaskan Thunderfuck** makes your punches and your guns hit harder, **Jack Herer** speeds up your feet and your reloads, **GG4** takes the edge off every hit, **Bubba Kush** heals you while nobody hears you, **Zkittlez** doubles your jump, **Tangie** speeds up your reloads, **Purple Punch** does what it says, and **Green Crack** gets you there first. The rolling table says what every one does. It also has four papers: a classic, a king size, a blunt wrap, and a **Dutchie**, a whole cigar leaf split, emptied and rolled back up, which burns longest. Real names, invented effects. The same goes for the bong. 
+
+**Every joint is its own.** Each one you roll gets a number, and keeps its strain, its size, its grade from S to F and exactly how it came out: lumpy, tight, badly sealed or perfect. They stack in one slot. The one on top is what you see in your hand, what you light, and what decides how hard it hits. Press **Y** to send it to the bottom, or open the inventory to see the whole pile and put any of them on top. A half-smoked one stays half smoked.
+
+**Smoke.** What you breathe out is a small fluid simulation, not a stack of pictures. It leaves as a jet, curls, rises, spreads and thins, light falls through it, and it stays where you left it while you walk round it. It follows **Effects** in the graphics settings; on the lowest setting the game goes back to simple puffs.
 
 ## Yarts
 
-A yart is a weed cart screwed into a battery. There are two batteries, a box with a screen and a slim pen, and a cart for every strain in the jar; a cart has the same effects as the flower. The corner store and the liquor store stock both, and alley dealers sell carts for less.
+A yart is a weed cart screwed into a battery. There are two batteries, a box with a screen and a slim pen, and a cart for every strain in the jar; a cart has the same effects as the flower, and every flavor has oil of its own color. The corner store and the liquor store stock both, and alley dealers sell carts for less.
 
 - Hold a battery and click for a pull. **R** fits the next cart and **Y** changes the heat: hotter hits harder and burns more oil. The screen shows the voltage, how many pulls you've had and how much is left.
 - Click the battery in your inventory to swap carts, move a cart to the other battery, and pick the shell, the mouthpiece and the heat. A part-used cart keeps its oil when you take it out.
 - Hold a cart, walk up to somebody and press **F** to sell it. Strains fetch different prices, a part-used cart fetches less, some people say no, and it's a crime if the police see.
 
 **WHEEZE.** A made-up disposable in pink lemon or mango, sold in corner stores and liquor stores for $35. It hits twice as hard as the ordinary vape and never runs out. The face on its screen holds its breath while you pull, then coughs.
+
+**PUFFER.** A disposable that is also a fish tank, in pink lemon or grape ice, $38. The juice is the water, and the pufferfish in it blows up as you pull. Same double hit, same endless supply.
 
 ## Gun parts
 
@@ -117,9 +123,11 @@ Where you hit someone matters. A leg shot trips them or leaves a limp, and two b
 
 Cars hit you too. A slow one knocks you over, a fast one kills you, and a motorbike throws you off when it hits something.
 
+**Reloading.** Run a gun dry and the empty magazine drops at your feet, a new one comes up from your belt, and a hand works the slide or the handle. Reload early and you keep the old one, which is quicker. The revolver tips out its cases and takes six at once.
+
 Press Tab, then **Dev menu**:
 
-- **Items** gives you any of 77 things. Guns: pistol, revolver, stun gun, SMG, shotgun, sawn-off, assault rifle, battle rifle, machine gun, minigun, sniper rifle, grenade launcher, rocket launcher, hand cannon, machine pistol, bullpup, marksman rifle, drum shotgun, crossbow, rail gun, flamethrower, and Chow Chow Mein. Also a bat, a knife, a machete, grenades and molotovs, everything there is to smoke, sniff or swallow, and naloxone, which reverses an opioid overdose. Opioids add up: take too many and you stop breathing.
+- **Items** gives you any of 79 things. Guns: pistol, revolver, stun gun, SMG, shotgun, sawn-off, assault rifle, battle rifle, machine gun, minigun, sniper rifle, grenade launcher, rocket launcher, hand cannon, machine pistol, bullpup, marksman rifle, drum shotgun, crossbow, rail gun, flamethrower, and Chow Chow Mein. Also a bat, a knife, a machete, grenades and molotovs, everything there is to smoke, sniff or swallow, and naloxone, which reverses an opioid overdose. Opioids add up: take too many and you stop breathing.
 - **Cheats** has invincibility, one-hit kills, endless ammo, flying, hover car, endless nitro, speed, jump, gravity, slow motion and more.
 - **Go to** takes you to any landmark.
 - **Gun feel** scales recoil, kick, spread, sway and how fast the view settles, and fits parts to your guns.
