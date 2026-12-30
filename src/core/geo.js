@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
-// Material layers in the generated texture arrays.
-export const L = { asphalt: 0, paving: 1, brick: 2, plaster: 3, stone: 4, metal: 5, grass: 6, gravel: 7, wood: 8, smooth: 9, bark: 10, tile: 11, paint: 20 };
+// Material layers in the generated texture arrays; 12 to 19 are car interiors, drawn by the shader itself.
+export const L = { asphalt: 0, paving: 1, brick: 2, plaster: 3, stone: 4, metal: 5, grass: 6, gravel: 7, wood: 8, smooth: 9, bark: 10, tile: 11, leather: 12, weave: 13, carbon: 14, veneer: 15, grain: 16, carpet: 17, brushed: 18, lacquer: 19, paint: 20 };
 
 const _c = new THREE.Color(), NONE = [0, 0, 0, 0];
 // Collects triangles with colour, texture layer, roughness, metalness and glow per vertex, so most of the city shares one material.
@@ -34,7 +34,7 @@ export class Geo {
   }
   // Curved patch from a function (u, v) → point, facing away from this.mid.
   grid(fn, nu, nv, [u0, u1, v0, v1] = [0, 1, 0, 1]) {
-    const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, base = this.count, e = 1e-3, sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], nrm = (u, v, k = 0) => { const a = sub(fn(u + e, v), fn(u - e, v)), b = sub(fn(u, v + e), fn(u, v - e)), n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = Math.hypot(...n); if (l < 1e-12 && k < 6) return nrm(u + (cu - u) * 0.02 * 2 ** k + 1e-4, v + (cv - v) * 0.02 * 2 ** k + 1e-4, k + 1); /* a pinched point has no slope of its own, so take its neighbour's: a zero normal shows as white glare */ return n.map((x) => x / (l || 1)); };
+    const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, base = this.count, e = 1e-3, sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], nrm = (u, v, k = 0) => { const a = sub(fn(u + e, v), fn(u - e, v)), b = sub(fn(u, v + e), fn(u, v - e)), n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = Math.hypot(...n); if (l < 1e-12 && k < 6) return nrm(u + (cu - u) * 0.02 * 2 ** k + 1e-4, v + (cv - v) * 0.02 * 2 ** k + 1e-4, k + 1); /* a pinched point has no slope of its own, so take its neighbour's: a zero normal shows as white glare */ if (l < 1e-12) { const q = sub(fn(u, v), this.mid), r = Math.hypot(...q) || 1; return q.map((x) => x / r); } return n.map((x) => x / l); };
     const c = sub(fn(cu, cv), this.mid), m = nrm(cu, cv), s = m[0] * c[0] + m[1] * c[1] + m[2] * c[2] < 0 ? -1 : 1, fwd = (u1 - u0) * (v1 - v0) * s > 0;
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = u0 + ((u1 - u0) * i) / nu, v = v0 + ((v1 - v0) * j) / nv, q = fn(u, v), n = nrm(u, v); this.v(...q, n[0] * s, n[1] * s, n[2] * s, u, v); }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const k = base + j * (nu + 1) + i; fwd ? this.i.push(k, k + 1, k + nu + 2, k, k + nu + 2, k + nu + 1) : this.i.push(k, k + nu + 2, k + 1, k, k + nu + 1, k + nu + 2); }

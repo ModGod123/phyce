@@ -6,12 +6,12 @@ A first-person and third-person city you can walk and drive, with a hallucinatio
 
 ## Play
 
-Unzip `PHYCE-2.3.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-2.3.0.exe` to install it. Windows 10 or 11, 64-bit, with a dedicated graphics card recommended. The game isn't code-signed, so Windows SmartScreen may ask you to confirm: choose **More info**, then **Run anyway**.
+Unzip `PHYCE-2.4.0-win-x64.zip` and run `PHYCE.exe`, or run `PHYCE-Setup-2.4.0.exe` to install it. Windows 10 or 11, 64-bit, with a dedicated graphics card recommended. The game isn't code-signed, so Windows SmartScreen may ask you to confirm: choose **More info**, then **Run anyway**.
 
 | Key | Does |
 | --- | --- |
 | W A S D, mouse | Walk or drive, look |
-| Ctrl + W | On a motorbike: wheelie |
+| Ctrl + W, Ctrl + S | On a motorbike: wheelie, and back wheel up under braking |
 | Shift, Space, Ctrl | Sprint (hold breath with a scope, nitro in a car), jump (handbrake), walk slowly |
 | F | Get in or out of any car, talk to wizards, pick things up, ride the tower lift |
 | V, C | Switch camera, look behind |
@@ -93,7 +93,7 @@ Press F at the coffee table, or look down at it from the couch, to roll a joint 
 
 ### The bong
 
-It stands beside the rolling tray. Sit down, look to the right and press F, or walk up to that end of the table. Fill it with water, drop in ice, grind, load and tamp the bowl, set it in the stem, strike the lighter, draw until the glass turns milky, pull the bowl, clear it, hold, and breathe out. Quick clicks at the end blow rings. Too much smoke, too little water or holding too long makes you cough. A party bowl is good for about three hits.
+It stands beside the rolling tray. Sit down, look to the right and press F, or walk up to that end of the table. Fill it with water, drop in ice, grind, load and tamp the bowl, set it in the stem, strike the lighter, and hold to draw with the flame on the bowl. Once it glows, move the flame away and it keeps burning by itself; held there too long, it scorches. Let go when the glass turns milky, drag the bowl out and keep holding to clear it in one breath, before the smoke goes stale. Then hold it in and breathe out. How well you packed it and how full the water is change how easily it draws. Quick clicks at the end blow rings. Too much smoke, too little water or holding too long makes you cough. A party bowl is good for about three hits.
 
 The room is built in `src/story/places.js`. Its three posters are canvases, ready to be swapped for pictures.
 
@@ -117,7 +117,7 @@ Cars hit you too. A slow one knocks you over, a fast one kills you, and a motorb
 
 Press Tab, then **Dev menu**:
 
-- **Items** gives you any of 67 things. Guns: pistol, revolver, stun gun, SMG, shotgun, sawn-off, assault rifle, battle rifle, machine gun, minigun, sniper rifle, grenade launcher, rocket launcher, hand cannon, machine pistol, bullpup, marksman rifle, drum shotgun, crossbow, rail gun, flamethrower. Also a bat, a knife, a machete, grenades and molotovs, everything there is to smoke, sniff or swallow, and naloxone, which reverses an opioid overdose. Opioids add up: take too many and you stop breathing.
+- **Items** gives you any of 75 things. Guns: pistol, revolver, stun gun, SMG, shotgun, sawn-off, assault rifle, battle rifle, machine gun, minigun, sniper rifle, grenade launcher, rocket launcher, hand cannon, machine pistol, bullpup, marksman rifle, drum shotgun, crossbow, rail gun, flamethrower, and Chow Chow Mein. Also a bat, a knife, a machete, grenades and molotovs, everything there is to smoke, sniff or swallow, and naloxone, which reverses an opioid overdose. Opioids add up: take too many and you stop breathing.
 - **Cheats** has invincibility, one-hit kills, endless ammo, flying, hover car, endless nitro, speed, jump, gravity, slow motion and more.
 - **Go to** takes you to any landmark.
 - **Gun feel** scales recoil, kick, spread, sway and how fast the view settles, and fits parts to your guns.
@@ -136,9 +136,17 @@ Crash, gore and substance settings are saved. Cheats switch off when you close t
 
 The city is 1.3 km across. Around the old center are the Neon Strip, Marrow Hills, the harbor and Stunt Flats, which has ramps. Press M, drag and zoom, and click anywhere to set a waypoint. The route follows the streets, shows on both maps with the next turn, and redraws as you move.
 
+## Chow Chow Mein
+
+An open box of noodles and a pair of chopsticks, sold under the counter at the Chinese food shops and free in the dev menu. Hold the left button to flick noodles as fast as your wrist allows. Hold the right button to wind up a big ball, then click to throw it: it bursts, and anyone close goes over. Noodles hang on people, ride along on cars and stick to walls, and anybody who walks over them on the floor may slip. R tosses the box over your shoulder and opens a new one.
+
+## Motorbikes
+
+A bike turns because it leans. Steer and it rolls into the corner, faster at low speed than at high; let go and it stands up. Braking in a corner stands it up too and runs you wide, too much throttle lets the tail step out, and Space slides it. In the air, W and S tip the nose.
+
 ## Hacks
 
-Numpad 0 opens boxes, skeletons, names, health bars and lines on people through walls (ESP), an aimbot, a triggerbot, no recoil, no spread and flying. Each has its own settings.
+Numpad 0 opens boxes, skeletons, names, health bars and lines on people through walls (ESP), an aimbot, a triggerbot, no recoil, no spread and flying. Each has its own settings. **Bunny hop** keeps you jumping while you hold Space: every hop is faster, up to the limit you set, and you steer in the air.
 
 ## Gangs and police
 

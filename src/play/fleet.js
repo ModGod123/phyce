@@ -6,7 +6,11 @@ import { rng } from '../core/geo.js';
 import { U } from '../core/materials.js';
 
 const UP = new THREE.Vector3(0, 1, 0), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), V2 = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1);
-const NEAR = 62, MID = 130;
+const NEAR = 62, MID = 130, CABIN = 20;
+/** The same corners under a second name, so many meshes can draw one body without holding it twice. */
+const share = (geo, index = geo.index) => { const g = new THREE.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(index); g.boundingSphere = geo.boundingSphere; return g; };
+/** A body without the knobs, stitches and switches nobody can make out from across the street. */
+export const plain = (geo) => { const I = geo.index.array, P = geo.attributes.position.array, M = geo.attributes.aMat.array, out = []; for (let k = 0; k < I.length; k += 3) { const a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3, l = M[I[k] * 4]; if (l > 11.5 && l < 19.5) { const x = P[b] - P[a], y = P[b + 1] - P[a + 1], z = P[b + 2] - P[a + 2], u = P[c] - P[a], v = P[c + 1] - P[a + 1], w = P[c + 2] - P[a + 2]; if (Math.hypot(y * w - z * v, z * u - x * w, x * v - y * u) < 1.1e-3) continue; } out.push(I[k], I[k + 1], I[k + 2]); } return share(geo, new THREE.BufferAttribute(new Uint32Array(out), 1)); };
 let nextId = 1;
 
 /** Every car in the city: parked, in traffic, or driven. Drawn with instancing, detailed up close and simple far away. */
@@ -14,10 +18,10 @@ export class Fleet {
   constructor({ carMat, glassMat, depth }, parked, { traffic = 46 } = {}) {
     this.group = new THREE.Group(); this.want = traffic; this.cars = []; this.pools = {}; this.carMat = carMat; this.depth = depth; this.bodyGeo = {}; const R = (this.R = rng(99)); this.t = 0; this.damage = null;
     const inst = (geo, mat, n, cast) => {
-      const g = geo.clone(), tint = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3), st = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); const at4 = (v = 0) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); if (v) for (let k = 0; k < n; k++) a.setX(k, v); return a; }, dm = at4(-1), dr = at4(), gb = at4(); g.setAttribute('aDmg', dm); if (!g.attributes.aPart) g.setAttribute('aPart', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 4), 4)); g.setAttribute('aDoor', dr); if (mat === carMat) { g.setAttribute('aTint', tint); g.setAttribute('aState', st); } else { g.setAttribute('aGlass', gb); g.deleteAttribute('uv'); g.deleteAttribute('aCol'); }
+      const g = share(geo), tint = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3), st = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); const at4 = (v = 0) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); if (v) for (let k = 0; k < n; k++) a.setX(k, v); return a; }, dm = at4(-1), dr = at4(), gb = at4(); g.setAttribute('aDmg', dm); if (!g.attributes.aPart) g.setAttribute('aPart', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 4), 4)); g.setAttribute('aDoor', dr); if (mat === carMat) { g.setAttribute('aTint', tint); g.setAttribute('aState', st); } else { g.setAttribute('aGlass', gb); g.deleteAttribute('uv'); g.deleteAttribute('aCol'); }
       const m = new THREE.InstancedMesh(g, mat, n); m.frustumCulled = false; m.castShadow = cast; m.receiveShadow = true; m.count = 0; m.customDepthMaterial = depth; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.tint = mat === carMat ? tint : null; m.st = st; m.dm = dm; m.dr = dr; m.gb = mat === carMat ? null : gb; this.group.add(m); return m;
     };
-    for (const id of CAR_IDS) { const hi = carGeometry(CARS[id], 0); this.bodyGeo[id] = hi.body; const lo = carGeometry(CARS[id], 1); this.pools[id] = { hi: inst(hi.body, carMat, 60, true), hiG: inst(hi.glass, glassMat, 60, false), lo: inst(lo.body, carMat, 70, true), far: inst(carGeometry(CARS[id], 2).body, carMat, 150, false) }; }
+    for (const id of CAR_IDS) { const hi = carGeometry(CARS[id], 0); this.bodyGeo[id] = hi.body; const lo = carGeometry(CARS[id], 1); this.pools[id] = { hi: inst(hi.body, carMat, 40, true), mid: inst(plain(hi.body), carMat, 60, true), hiG: inst(hi.glass, glassMat, 60, false), lo: inst(lo.body, carMat, 70, true), far: inst(carGeometry(CARS[id], 2).body, carMat, 150, false) }; }
     this.wheels = [0, 1, 2, 3, 4, 5, 6].map((k) => { const w = inst(wheelGeometry(k), carMat, 90, true); w.lo = inst(wheelGeometry(k, 1), carMat, 260, true); return w; });
     for (const p of parked) this.add(R.pick(KERBSIDE), p.x, p.y, p.z, p.ry + (R() - 0.5) * 0.04, 'parked');
     for (let k = 0; k < traffic; k++) { const c = this.add(trafficPick(R), 0, 0, 0, 0, 'traffic'); this.spawnTraffic(c, null); }
@@ -85,15 +89,15 @@ export class Fleet {
 
   // ── Drawing
   draw(cam, showAll, dist = 520, hideGlass = null) {
-    M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); const fr = (this.fr ||= new THREE.Frustum()).setFromProjectionMatrix(M), sp = (this.sp ||= new THREE.Sphere()), cp = cam.position; for (const p of Object.values(this.pools)) p.hi.n = p.lo.n = p.far.n = p.hiG.n = 0; for (const w of this.wheels) w.n = w.lo.n = 0;
+    M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); const fr = (this.fr ||= new THREE.Frustum()).setFromProjectionMatrix(M), sp = (this.sp ||= new THREE.Sphere()), cp = cam.position; for (const p of Object.values(this.pools)) p.hi.n = p.mid.n = p.lo.n = p.far.n = p.hiG.n = 0; for (const w of this.wheels) w.n = w.lo.n = 0;
     const put = (mesh, c) => { const i = mesh.n++, m0 = c.dmg; mesh.setMatrixAt(i, M2.compose(c.pos, c.quat, ONE)); if (mesh.tint) { mesh.tint.setXYZ(i, c.tint.r, c.tint.g, c.tint.b); mesh.st.setXYZW(i, c.light * (m0 ? 1 - Math.min(1, m0.lat.total * 9) : 1), c.brake, c.rev, c.seed + (c.siren && !m0?.dead ? 2 : 0)); } if (m0) { mesh.dm.setXYZW(i, m0.slot, m0.mask, m0.hinge[0], m0.hinge[1]); mesh.dr.setXYZW(i, m0.hinge[2], m0.hinge[3], m0.burn, 0); } else { mesh.dm.setX(i, -1); mesh.dr.setXYZW(i, 0, 0, 0, 0); } if (mesh.gb) m0 ? mesh.gb.setXYZW(i, ...m0.glass) : mesh.gb.setXYZW(i, 0, 0, 0, 0); };
     for (const c of this.cars) {
       const d = cp.distanceTo(c.pos); if (d > dist) continue; if (!showAll && d > 40) { sp.set(c.pos, 14); if (!fr.intersectsSphere(sp)) continue; } const p = this.pools[c.type];
-      if (d < NEAR * (this.detail || 1) && p.hi.n < 60) { put(p.hi, c); if (c !== hideGlass) put(p.hiG, c);
+      if (d < NEAR * (this.detail || 1) && p.hiG.n < 60) { put(d < CABIN * (this.detail || 1) && p.hi.n < 40 ? p.hi : p.mid, c); if (c !== hideGlass) put(p.hiG, c);
         const s = c.spec, x = s.bike ? 0 : s.W / 2 - 0.13 + (s.track || 0), m0 = c.dmg, wh = this.wheels[c.tune?.rim >= 0 && !s.bike ? c.tune.rim : s.rim], wm = d < 24 * (this.detail || 1) && wh.n < 88 ? wh : wh.lo, wide = s.tyre || 0.38; for (let k = 0; k < 4 && wm.n < (wm === wh ? 90 : 260); k += s.bike ? 2 : 1) { if (m0?.gone[k]) continue; const wx = k % 2 ? x : -x, wz = (k < 2 ? -1 : 1) * s.wb / 2, y = c.wy ? c.wy[k] : s.r - (m0?.flat[k] ? 0.05 : 0); V.set(wx, y, wz); let toe = 0; if (m0) { const d = m0.lat.disp(wx, s.r, wz, this._dd ||= [0, 0, 0]); V.x += d[0]; V.z += d[2]; toe = (d[2] * Math.sign(wx) * 0.5 - d[0] * 0.35) * (k < 2 ? 1 : 0.4); } V.applyQuaternion(c.quat).add(c.pos); Q.setFromAxisAngle(UP, (k < 2 ? c.steer : 0) + toe).premultiply(c.quat); const roll = (this._r ||= new THREE.Quaternion()).setFromAxisAngle(V2.set(1, 0, 0), -c.wheel[k]); Q.multiply(roll); const i = wm.n++; wm.setMatrixAt(i, M2.compose(V, Q, V2.set(wide, s.r * (m0?.flat[k] ? 0.93 : 1), s.r))); wm.dr.setZ(i, m0?.burn || 0); }
       } else if (d < MID && p.lo.n < 70) put(p.lo, c); else if (p.far.n < 150) put(p.far, c);
     }
     const flush = (m, n) => { m.count = n; m.visible = n > 0; if (!n) return; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, n * 16); m.instanceMatrix.needsUpdate = true; m.dm.needsUpdate = m.dr.needsUpdate = true; if (m.tint) { m.tint.needsUpdate = true; m.st.needsUpdate = true; } if (m.gb) m.gb.needsUpdate = true; };
-    for (const p of Object.values(this.pools)) { flush(p.hi, p.hi.n); flush(p.lo, p.lo.n); flush(p.far, p.far.n); flush(p.hiG, p.hiG.n); } for (const w of this.wheels) { flush(w, w.n); flush(w.lo, w.lo.n); }
+    for (const p of Object.values(this.pools)) { flush(p.hi, p.hi.n); flush(p.mid, p.mid.n); flush(p.lo, p.lo.n); flush(p.far, p.far.n); flush(p.hiG, p.hiG.n); } for (const w of this.wheels) { flush(w, w.n); flush(w.lo, w.lo.n); }
   }
 }

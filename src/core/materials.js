@@ -61,7 +61,7 @@ if (uLamp.r > .001) {
 }`;
 
 /** Adds world bending, wetness and streetlights to a three.js material. `frag` runs right after the base colour is known. */
-export function patch(mat, { vertHead = '', begin = '', fragHead = '', frag = '', rough = '', normal = '', glow = '', sss = null, loose = 0, uniforms = {}, lit = true, reflect = 'roughnessFactor', shine = '', key = '' } = {}) {
+export function patch(mat, { vertHead = '', begin = '', fragHead = '', frag = '', rough = '', normal = '', glow = '', sss = null, loose = 0, uniforms = {}, lit = true, reflect = 'roughnessFactor', shine = '', coat = false, key = '' } = {}) {
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U, { uLoose: { value: loose } }, uniforms);
     s.vertexShader = s.vertexShader
@@ -72,7 +72,7 @@ export function patch(mat, { vertHead = '', begin = '', fragHead = '', frag = ''
     if (!lit) return;
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\n${COMMON}varying vec3 vWorld0, vN0, vWorld1; uniform float uTime, uWet, uRain, uNight; uniform vec3 uLamp, uSunDir, uSunCol; uniform float uSSS; uniform vec4 uPark; precision highp sampler2DArray; uniform sampler2DArray uAlb, uDet;\n${fragHead}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\nfloat wetK = uWet; vec2 nTex = vec2(0.); float roughT = -1., metalT = -1., aoT = 1.; vec3 glowT = vec3(0.);\n${frag}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\nfloat wetK = uWet; vec2 nTex = vec2(0.); float roughT = -1., metalT = -1., aoT = 1., coatT = 1., cabT = 0.; vec3 glowT = vec3(0.);\n${frag}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nif (roughT >= 0.) roughnessFactor = roughT;\n${rough}`)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (metalT >= 0.) metalnessFactor = metalT;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -81,7 +81,7 @@ export function patch(mat, { vertHead = '', begin = '', fragHead = '', frag = ''
         ${normal}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += glowT;\n${glow}`)
       .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>\n${LAMPS}${sss ? THROUGH(...sss) : ''}`)
-      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${shine}`)
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${coat ? 'material.clearcoat *= coatT;' : ''}`).replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${shine}`)
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= aoT; reflectedLight.indirectSpecular *= aoT;')
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n${mat.transparent ? '' : `gl_FragColor.a = clamp(1. - ${reflect} * 1.6, 0., 1.);`}`);
   };
@@ -109,19 +109,29 @@ vec3 crash(vec3 p, vec3 n){ vDmg = 0.; vBurn = aDoor.z; int id = int(aPart.x + .
   vec3 d = dentAt(p), q = p; if (id == 1) q = spinX(q, aPart.zw, aDmg.z); else if (id == 2) q = spinX(q, aPart.zw, -aDmg.w); else if (id == 5) q = spinY(q, aPart.yw, -aDoor.x); else if (id == 6) q = spinY(q, aPart.yw, aDoor.y);
   vDmg = length(d); q += d + n * (vnoise(p * 7.) + .6 * vnoise(p * 17.) + .3 * vnoise(p * 41.) - .95) * min(vDmg, .42) * .36 * uCrease; return q; }
 `;
-const PROP_VERT = 'attribute vec3 aCol; attribute vec4 aMat; varying vec3 vCol; varying vec4 vMat; varying vec2 vMUv;\n#ifdef HAS_TINT\nattribute vec3 aTint; attribute vec4 aState; varying vec3 vTint; varying vec4 vState;\n#endif';
-const PROP_BEGIN = 'vCol = aCol;\n#ifdef USE_INSTANCING_COLOR\nvCol *= instanceColor;\n#endif\n vMat = aMat; vMUv = uv;\n#ifdef HAS_TINT\nvTint = aTint; vState = aState; transformed = crash(transformed, normal);\n#endif';
-const PROP_FHEAD = 'varying vec3 vCol; varying vec4 vMat; varying vec2 vMUv;\n#ifdef HAS_TINT\nvarying vec3 vTint; varying vec4 vState; varying float vDmg, vBurn;\n#endif\n' + SAMPLE;
+const PROP_VERT = 'attribute vec3 aCol; attribute vec4 aMat; varying vec3 vCol, vObj; varying vec4 vMat; varying vec2 vMUv;\n#ifdef HAS_TINT\nattribute vec3 aTint; attribute vec4 aState; varying vec3 vTint; varying vec4 vState;\n#endif';
+const PROP_BEGIN = 'vCol = aCol;\n#ifdef USE_INSTANCING_COLOR\nvCol *= instanceColor;\n#endif\n vMat = aMat; vMUv = uv; vObj = position;\n#ifdef HAS_TINT\nvTint = aTint; vState = aState; transformed = crash(transformed, normal);\n#endif';
+const PROP_FHEAD = 'varying vec3 vCol, vObj; varying vec4 vMat; varying vec2 vMUv;\n#ifdef HAS_TINT\nvarying vec3 vTint; varying vec4 vState; varying float vDmg, vBurn;\n#endif\n' + SAMPLE;
 const PROP_FRAG = /* glsl */`
 { float ly = floor(vMat.x + .5); vec3 tc; vec2 tn; float tr, ta; layerAt(min(ly, 11.), vMUv * .25, tc, tn, tr, ta);
   diffuseColor.rgb = vCol * tc; roughT = clamp(vMat.y * mix(1., tr, .6), .04, 1.); metalT = vMat.z; aoT = ta; nTex = tn * .7;
   float up = clamp(vN0.y, 0., 1.);
+  if (ly > 11.5 && ly < 19.5) { // inside a car: leather, cloth, carbon, veneer, grained plastic, carpet, brushed metal, lacquer
+    cabT = 1.; roughT = vMat.y; aoT = 1.; nTex = vec2(0.); diffuseColor.rgb = vCol; vec2 p = vec2(vObj.x + vObj.z * .62, vObj.y + vObj.z * .79); float pd = length(vWorld1 - cameraPosition), nr = smoothstep(2.6, .5, pd);
+    if (ly < 12.5 || (ly > 15.5 && ly < 16.5)) { float f = ly < 13. ? 520. : 900., g = vnoise2(p * f); nTex = vec2(vnoise2(p * f + vec2(.45, 0.)) - g, vnoise2(p * f + vec2(0., .45)) - g) * nr * (ly < 13. ? .5 : .35); diffuseColor.rgb *= ly < 13. ? .9 + .2 * vnoise2(p * 7.) : 1.; roughT += (g - .5) * .16 * nr; }
+    else if (ly < 13.5) { float w = sin(p.x * 1100.) * sin(p.y * 1100.) * smoothstep(.6, .25, pd); diffuseColor.rgb *= 1. + .22 * w + .22 * (vnoise2(p * 260.) - .5) * nr; }
+    else if (ly < 14.5) { vec2 q = p * 210., c = floor(q); float t = mod(c.x + c.y, 4.) < 2. ? 1. : 0.; diffuseColor.rgb *= mix(1., mix(.35, 1.7, t), nr); nTex = (t > .5 ? vec2(fract(q.x) - .5, 0.) : vec2(0., fract(q.y) - .5)) * .5 * nr; }
+    else if (ly < 15.5) { float w = vnoise2(vec2(vObj.x * 5., (vObj.y + vObj.z) * 60.)), r = vnoise2(vec2(vObj.x * 1.6, (vObj.y + vObj.z) * 13. + w * .8)); diffuseColor.rgb *= .5 + .75 * smoothstep(.2, .8, fract(r * 5. + w * .3)) * .6 + .35 * w; }
+    else if (ly < 17.5) { float g = vnoise2(p * 700.) * .6 + vnoise2(p * 190.) * .4; diffuseColor.rgb *= .65 + .7 * mix(.5, g, nr); }
+    else if (ly < 18.5) { float g = vnoise2(vec2(vObj.x * 25., (vObj.y + vObj.z) * 1500.)); diffuseColor.rgb *= 1. + .16 * (g - .5) * nr; roughT *= .85 + .4 * g; }
+  }
   #ifdef HAS_TINT
   if (ly > 19.5) { float seed = fract(vState.w), pd = length(vWorld1 - cameraPosition), nr = smoothstep(6., 1.2, pd); vec2 fc = floor(vMUv * 700.); vec2 fl = vec2(fract(sin(dot(fc, vec2(12.9898, 78.233))) * 43758.5453), fract(sin(dot(fc, vec2(39.346, 11.135))) * 24634.6345)) - .5; float vw = clamp(dot(normalize(cameraPosition - vWorld1), vN0), 0., 1.); // metallic flakes under a clear coat, darker at glancing angles
     diffuseColor.rgb = vTint * mix(.6, 1.08, vw); roughT = vMat.y * (.85 + .3 * vnoise2(vMUv * 2.3 + seed * 9.)); nTex = fl * .05 * nr * step(.35, seed); diffuseColor.rgb *= 1. + (fl.x * fl.x * 4. - .3) * .12 * nr * step(.35, seed); aoT = 1.;
-    float low = smoothstep(.85, .18, vWorld0.y) * (.35 + .65 * vnoise2(vMUv * 5. + seed * 40.)) + .25 * smoothstep(.55, .9, vnoise2(vMUv * 1.7 + seed * 17.)), dirt = clamp(low * (.1 + .6 * seed * seed), 0., .7) * (1. - .6 * uWet); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.19, .165, .135), dirt); roughT = mix(roughT, .85, dirt); metalT *= 1. - dirt; }
-  if (vDmg > .015) { float sc = smoothstep(.02, .28, vDmg) * smoothstep(.42, .7, vnoise2(vMUv * 13.) * .6 + vnoise2(vMUv * 47.) * .4); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.20, .20, .21), sc); roughT = mix(roughT, .6, sc); }
-  diffuseColor.rgb *= 1. - .94 * vBurn; roughT = mix(roughT, .95, vBurn);
+    float low = smoothstep(.85, .18, vWorld0.y) * (.35 + .65 * vnoise2(vMUv * 5. + seed * 40.)) + .25 * smoothstep(.55, .9, vnoise2(vMUv * 1.7 + seed * 17.)), dirt = clamp(low * (.1 + .6 * seed * seed), 0., .7) * (1. - .6 * uWet); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.19, .165, .135), dirt); roughT = mix(roughT, .85, dirt); coatT = 1. - dirt; metalT *= 1. - dirt; }
+  if (ly < 19.5) coatT = (ly > 13.5 && ly < 15.5) || ly > 18.5 ? 1. : cabT > .5 ? 0. : smoothstep(.34, .1, vMat.y) * (1. - vMat.z); // only paint, lenses and varnish are lacquered: rubber, cloth and bare metal are not
+  if (vDmg > .015) { float sc = smoothstep(.02, .28, vDmg) * smoothstep(.42, .7, vnoise2(vMUv * 13.) * .6 + vnoise2(vMUv * 47.) * .4); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.20, .20, .21), sc); roughT = mix(roughT, .6, sc); coatT *= 1. - sc; }
+  diffuseColor.rgb *= 1. - .94 * vBurn; roughT = mix(roughT, .95, vBurn); coatT *= 1. - vBurn;
   #endif
   if (vMat.w > 0.) {
     float g = vMat.w * 3.;
@@ -132,19 +142,21 @@ const PROP_FRAG = /* glsl */`
     #endif
     glowT = vCol * g;
   }
-  float w = uWet * (.45 + .55 * up); if (ly < 19.) diffuseColor.rgb *= 1. - .38 * w * (1. - vMat.z); roughT = mix(roughT, roughT * .45, w);
+  float w = uWet * (.45 + .55 * up) * (1. - cabT); if (ly < 19.) diffuseColor.rgb *= 1. - .38 * w * (1. - vMat.z); roughT = mix(roughT, roughT * .45, w);
   // Rain running down upright surfaces
   if (uRain > .01) { float dr = vnoise2(vec2(vMUv.x * 14., vMUv.y * 1.5 + uTime * 1.6)); nTex += (dr - .5) * .25 * uRain; }
 }`;
 /** Light bounced back onto things held close to the eyes; the game sets it from the sky each frame. */
 export const FILL = { value: 0.1 };
 export const PROP = { vertHead: PROP_VERT, begin: PROP_BEGIN, fragHead: PROP_FHEAD, frag: PROP_FRAG };
+/** Light under a roof comes in sideways through the windows: less of it, less blue, and hardly any mirror of the sky. */
+const CABIN = 'if (cabT > .5) { float cl = dot(iblIrradiance, vec3(.3, .4, .3)); iblIrradiance = mix(vec3(1.06, 1., .93) * cl, iblIrradiance, .25) * 2.6; radiance = mix(vec3(dot(radiance, vec3(.3, .4, .3))), radiance, .35) * .45; }';
 export const cityMaterial = () => patch(new THREE.MeshStandardMaterial(), { vertHead: PROP_VERT, begin: PROP_BEGIN, fragHead: PROP_FHEAD, frag: PROP_FRAG, key: 'city' });
-export const looseMaterial = () => patch(new THREE.MeshStandardMaterial(), { vertHead: PROP_VERT, begin: PROP_BEGIN, fragHead: PROP_FHEAD, frag: PROP_FRAG, loose: 1, key: 'city' });
+export const looseMaterial = () => patch(new THREE.MeshStandardMaterial(), { vertHead: PROP_VERT, begin: PROP_BEGIN, fragHead: PROP_FHEAD, frag: PROP_FRAG, loose: 1, shine: CABIN, key: 'loose' });
 const CRUMPLE = 'if (vDmg > .02) { vec3 fc = normalize(cross(dFdx(vWorld1), dFdy(vWorld1))); fc = normalize((viewMatrix * vec4(fc, 0.)).xyz); fc *= sign(dot(fc, normal)); normal = normalize(mix(normal, fc, smoothstep(.02, .2, vDmg) * .8)); nonPerturbedNormal = normal; }';
 export const carDepth = () => { const m = depthTwin({ loose: 1, key: 'cardent', vertHead: DENT_VERT, begin: 'transformed = crash(transformed, normal);' }); return m; };
-export const carMaterial = () => { const m = new THREE.MeshPhysicalMaterial({ clearcoat: 1, clearcoatRoughness: 0.035, side: THREE.DoubleSide }); m.defines = { ...m.defines, HAS_TINT: 1 }; return patch(m, { vertHead: PROP_VERT + '\n' + DENT_VERT, begin: PROP_BEGIN, fragHead: PROP_FHEAD, frag: PROP_FRAG, normal: CRUMPLE, reflect: '1.', shine: 'radiance *= 1.25; clearcoatRadiance *= 1.7;', loose: 1, key: 'car' }); };
-export const glassMaterial = () => patch(new THREE.MeshStandardMaterial({ color: '#0b1214', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }), { loose: 1, key: 'glass', vertHead: 'attribute vec4 aMat, aGlass; varying float vBreak; varying vec3 vLoc;\n' + DENT_VERT, begin: 'int pn = int(aMat.x + .5); vBreak = pn == 0 ? aGlass.x : pn == 1 ? aGlass.y : pn == 2 ? aGlass.z : aGlass.w; vLoc = position; transformed = crash(transformed, normal);', fragHead: 'varying float vBreak; varying vec3 vLoc;', frag: `float fz = 1. - abs(dot(normalize(vN0), normalize(cameraPosition - vWorld1))); diffuseColor.a = mix(.3, .88, pow(fz, 3.));
+export const carMaterial = () => { const m = new THREE.MeshPhysicalMaterial({ clearcoat: 1, clearcoatRoughness: 0.035, side: THREE.DoubleSide }); m.defines = { ...m.defines, HAS_TINT: 1 }; return patch(m, { vertHead: PROP_VERT + '\n' + DENT_VERT, begin: PROP_BEGIN, fragHead: PROP_FHEAD, frag: PROP_FRAG, normal: CRUMPLE, reflect: '1.', shine: 'radiance *= 1.25; clearcoatRadiance *= 1.7;' + CABIN + 'if (cabT > .5) clearcoatRadiance *= .3;', coat: true, loose: 1, key: 'car' }); };
+export const glassMaterial = () => patch(new THREE.MeshStandardMaterial({ color: '#0b1214', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }), { loose: 1, key: 'glass', vertHead: 'attribute vec4 aMat, aGlass; varying float vBreak, vPane; varying vec3 vLoc;\n' + DENT_VERT, begin: 'int pn = int(aMat.x + .5); vPane = pn == 0 ? 0. : 1.; vBreak = pn == 0 ? aGlass.x : pn == 1 ? aGlass.y : pn == 2 ? aGlass.z : aGlass.w; vLoc = position; transformed = crash(transformed, normal);', fragHead: 'varying float vBreak, vPane; varying vec3 vLoc;', frag: `float fz = 1. - abs(dot(normalize(vN0), normalize(cameraPosition - vWorld1))); diffuseColor.a = mix(mix(.2, .42, vPane), .9, pow(fz, 3.));
 if (vBreak > .01) { vec2 q = vec2(vLoc.x + vLoc.z * .4, vLoc.y) * 9., ip = floor(q), fp = fract(q); float d1 = 9., d2 = 9., id = 0.; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(i, j), r = g + hash22(ip + g) - fp; float d = dot(r, r); if (d < d1) { d2 = d1; d1 = d; id = hash21(ip + g); } else d2 = min(d2, d); }
   if (vBreak > .95 && (id > .12 || vLoc.y > 9.)) discard; float cr = smoothstep(.09, .0, sqrt(d2) - sqrt(d1)) * vBreak * 1.5; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.75), min(cr, 1.)); diffuseColor.a = max(diffuseColor.a, cr * .75); roughT = .3; }` });
 
