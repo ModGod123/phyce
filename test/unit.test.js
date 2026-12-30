@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import * as THREE from 'three';
+import * as THREE from 'three'; import { bend } from '../src/audio/audio.js';
 import { EFFECTS, CATEGORIES, defaults, RANGES } from '../src/trip/effects.js';
 import { PALETTES, paletteBytes } from '../src/trip/palettes.js';
 import { BUILTIN } from '../src/trip/presets.js';
@@ -82,3 +82,5 @@ test('every part of both stories starts with a real chapter, in order', async ()
   const src = (await import('node:fs')).readFileSync(new URL('../src/ui/tale.js', import.meta.url), 'utf8'), PARTS = new Function('return ' + /export const PARTS = (.*);/.exec(src)[1])(), { CHAPTERS } = await import('../src/story/chapters.js'), { ACTS } = await import('../src/deal/acts.js');
   for (const [k, book] of [['story', CHAPTERS], ['dealer', ACTS]]) { const at = PARTS[k].map(([, t]) => book.findIndex((c) => c.title === t)); assert.equal(at[0], 0); assert.ok(at.every((v, i) => !i || v > at[i - 1]), `${k}: ${at}`); }
 });
+
+test('the loudest mix never passes what a sound card can play', () => { let last = -1; for (let x = -40; x <= 40; x += 0.01) { const y = bend(x); assert.ok(Math.abs(y) <= 0.951 && y >= last - 1e-9); last = y; } assert.equal(bend(0.4), 0.4); });
