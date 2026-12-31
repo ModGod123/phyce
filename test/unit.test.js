@@ -93,3 +93,15 @@ test('a big fight never plays more short sounds than the audio thread can keep u
   const a = new GameAudio(), cut = [], add = (vol) => { if (!a.room(vol)) return false; a.live.push({ vol, len: 1, t: a.c.currentTime, g: { gain: { cancelAndHoldAtTime() {}, setTargetAtTime() {} } }, src: { stop: () => cut.push(vol) } }); return true; }; a.c = { currentTime: 0 };
   for (let i = 0; i < VOICES; i++) assert.ok(add(i ? 1 : 0.5)); assert.equal(add(0.1), false, 'a quiet one waits'); assert.ok(add(2)); assert.deepEqual(cut, [0.5], 'the faintest makes way'); for (let i = 0; i < 500; i++) add(1.5); assert.equal(a.live.length, VOICES); a.c.currentTime = 2; assert.ok(add(0.01)); assert.equal(a.live.length, 1, 'finished ones are forgotten');
 });
+
+test('every part fits its gun: finite numbers, and saves keep it', async () => {
+  const { PARTS, FITS } = await import('../src/play/mods.js');
+  for (const id in FITS) { let n = 0; for (const slot of FITS[id]) for (const [kind] of kindsFor(id, slot)) { const m = { ...modDefaults(), [slot]: kind }; n++; for (const [k, x] of Object.entries(fitted(id, m))) if (typeof x === 'number') assert.ok(Number.isFinite(x), `${id} ${slot} ${kind} ${k}`); if (kind !== 'none') assert.equal(cleanMods({ [id]: m })[id][slot], kind); } assert.ok(n > 12, id); }
+  assert.ok(PARTS.finish && PARTS.charm);
+});
+
+test('close-up vehicle and wheel models have no broken points, and stay the size of the ordinary ones', async () => {
+  const { carGeometry, wheelGeometry } = await import('../src/play/carmesh.js'), { CARS } = await import('../src/play/carspecs.js'), ok = (g) => { for (const n of ['position', 'normal']) for (const x of g.attributes[n].array) if (!Number.isFinite(x)) return false; return true; };
+  for (const id of ['sedan', 'hyper', 'fire', 'pickup', 'chopper', 'bike']) { const f = carGeometry(CARS[id], -1), h = carGeometry(CARS[id], 0); assert.ok(ok(f.body) && ok(f.glass), id); f.body.computeBoundingBox(); h.body.computeBoundingBox(); for (const k of ['min', 'max']) assert.ok(f.body.boundingBox[k].distanceTo(h.body.boundingBox[k]) < 0.05, `${id} ${k} ${f.body.boundingBox[k].toArray()} ${h.body.boundingBox[k].toArray()}`); assert.ok(f.body.attributes.position.count > h.body.attributes.position.count * 1.5); }
+  for (let k = 0; k < 7; k++) assert.ok(ok(wheelGeometry(k, -1)));
+});

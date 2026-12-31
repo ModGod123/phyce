@@ -34,6 +34,7 @@ export class Geo {
   }
   // Curved patch from a function (u, v) → point, facing away from this.mid.
   grid(fn, nu, nv, [u0, u1, v0, v1] = [0, 1, 0, 1]) {
+    if (this.fine) { const up = (n) => (n > 2 && n < 40 ? Math.ceil(n * 1.6) : n); nu = up(nu); nv = up(nv); }
     const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, base = this.count, e = 1e-3, sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], nrm = (u, v, k = 0) => { const a = sub(fn(u + e, v), fn(u - e, v)), b = sub(fn(u, v + e), fn(u, v - e)), n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = Math.hypot(...n); if (l < 1e-12 && k < 6) return nrm(u + (cu - u) * 0.02 * 2 ** k + 1e-4, v + (cv - v) * 0.02 * 2 ** k + 1e-4, k + 1); /* a pinched point has no slope of its own, so take its neighbour's: a zero normal shows as white glare */ if (l < 1e-12) { const q = sub(fn(u, v), this.mid), r = Math.hypot(...q) || 1; return q.map((x) => x / r); } return n.map((x) => x / l); };
     const c = sub(fn(cu, cv), this.mid), m = nrm(cu, cv), s = m[0] * c[0] + m[1] * c[1] + m[2] * c[2] < 0 ? -1 : 1, fwd = (u1 - u0) * (v1 - v0) * s > 0;
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = u0 + ((u1 - u0) * i) / nu, v = v0 + ((v1 - v0) * j) / nv, q = fn(u, v), n = nrm(u, v); this.v(...q, n[0] * s, n[1] * s, n[2] * s, u, v); }
@@ -42,6 +43,7 @@ export class Geo {
   }
   // Axis-aligned box given by centre x/z, base y and size. faces: any of n s e w t b.
   box(x, y, z, w, h, d, { faces = 'nsewt', seg = 1e9, rot = 0 } = {}) {
+    if (this.fine && Math.min(w, h, d) > 0.006) return this.block(x, y, z, w, h, d, faces, seg, rot);
     const X = w / 2, Z = d / 2, cs = Math.cos(rot), sn = Math.sin(rot);
     const P = (a, b, c) => [x + a * cs + c * sn, y + b, z - a * sn + c * cs];
     const o = { seg };
@@ -53,8 +55,21 @@ export class Geo {
     if (faces.includes('b')) this.quad(P(-X, 0, -Z), P(X, 0, -Z), P(X, 0, Z), P(-X, 0, Z), o);
     return this;
   }
+  // The same box with its edges machined off: every edge between two drawn faces gets a bevel that shades from one to the other.
+  block(x, y, z, w, h, d, faces, seg, rot) {
+    const cs = Math.cos(rot), sn = Math.sin(rot), H = [w / 2, h / 2, d / 2], r = Math.min(0.007 * this.fine, 0.2 * Math.min(w, h, d)), F = { e: [0, 1], w: [0, -1], t: [1, 1], b: [1, -1], s: [2, 1], n: [2, -1] }, on = [[], [], []];
+    for (const k in F) if (faces.includes(k)) on[F[k][0]][F[k][1] + 1] = true;
+    const P = (q) => [x + q[0] * cs + q[2] * sn, y + H[1] + q[1], z - q[0] * sn + q[2] * cs], N = (a, s) => { const q = [0, 0, 0]; q[a] = s; return [q[0] * cs + q[2] * sn, q[1], -q[0] * sn + q[2] * cs]; }, put = (q, n, u, v) => this.v(...P(q), ...n, u, v), end = (a, s) => s * (H[a] - (on[a][s + 1] ? r : 0));
+    const tri = (i, j, k, n) => { const g = (m) => [0, 1, 2].map((e) => this.p[m * 3 + e]), A = g(i), B = g(j), C = g(k), e = B.map((v, m) => v - A[m]), f = C.map((v, m) => v - A[m]); (e[1] * f[2] - e[2] * f[1]) * n[0] + (e[2] * f[0] - e[0] * f[2]) * n[1] + (e[0] * f[1] - e[1] * f[0]) * n[2] > 0 ? this.i.push(i, j, k) : this.i.push(i, k, j); };
+    const sheet = (nu, nv, at, n) => { const b = this.count; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) at(i / nu, j / nv); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const k = b + j * (nu + 1) + i; tri(k, k + 1, k + nu + 2, n); tri(k, k + nu + 2, k + nu + 1, n); } }, cut = (l) => Math.max(1, Math.ceil(l / seg));
+    for (let a = 0; a < 3; a++) for (const s of [-1, 1]) if (on[a][s + 1]) { const u = (a + 1) % 3, v = (a + 2) % 3, n = N(a, s), [u0, u1, v0, v1] = [end(u, -1), end(u, 1), end(v, -1), end(v, 1)]; sheet(cut(u1 - u0), cut(v1 - v0), (i, j) => { const q = []; q[a] = s * H[a]; q[u] = u0 + (u1 - u0) * i; q[v] = v0 + (v1 - v0) * j; put(q, n, q[u], q[v]); }, n); }
+    for (let c = 0; c < 3; c++) { const a = (c + 1) % 3, b = (c + 2) % 3; for (const s of [-1, 1]) for (const t of [-1, 1]) if (on[a][s + 1] && on[b][t + 1]) { const n0 = N(a, s), n1 = N(b, t), c0 = end(c, -1), c1 = end(c, 1); sheet(cut(c1 - c0), 1, (i, j) => { const q = []; q[c] = c0 + (c1 - c0) * i; q[a] = s * (H[a] - (j ? r : 0)); q[b] = t * (H[b] - (j ? 0 : r)); put(q, j ? n1 : n0, q[c], q[b]); }, n0.map((v, m) => v + n1[m])); } }
+    for (const i of [-1, 1]) for (const j of [-1, 1]) for (const k of [-1, 1]) if (on[0][i + 1] && on[1][j + 1] && on[2][k + 1]) { const S = [i, j, k], K = [0, 1, 2].map((a) => put(S.map((s, m) => s * (H[m] - (m === a ? 0 : r))), N(a, S[a]), 0, 0)); tri(...K, [0, 1, 2].map((m) => N(0, i)[m] + N(1, j)[m] + N(2, k)[m])); }
+    return this;
+  }
   // Tapered cylinder from point a to point b.
   tube(a, b, r0, r1 = r0, sides = 8, caps = true) {
+    if (this.fine) { if (sides > 6 && sides < 40) sides = Math.ceil(sides * 1.7); const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), e = Math.min(0.0035 * this.fine, l * 0.3, Math.min(r0, r1) * 0.22); if (caps && e > 4e-4) { const at = (t) => a.map((v, k) => v + ((b[k] - v) * t) / l), p = at(e), q = at(l - e), was = this.fine; this.fine = 0; this.tube(p, q, r0, r1, sides, false); this.lip(p, a, r0, r0 - e, sides); this.lip(q, b, r1, r1 - e, sides); this.fine = was; return this; } }
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), ax = B.clone().sub(A), len = ax.length(); ax.normalize();
     const s = Math.abs(ax.y) < 0.99 ? new THREE.Vector3(0, 1, 0).cross(ax).normalize() : new THREE.Vector3(1, 0, 0), t = ax.clone().cross(s);
     const base = this.count;
@@ -70,6 +85,12 @@ export class Geo {
       for (let i = 0; i < sides; i++) sg > 0 ? this.i.push(m, m + 1 + i, m + 2 + i) : this.i.push(m, m + 2 + i, m + 1 + i);
     }
     return this;
+  }
+  // The end of a turned part: a bevel running from its side round to a flat face.
+  lip(a, b, r0, r1, sides) {
+    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), ax = B.clone().sub(A).normalize(), s = Math.abs(ax.y) < 0.99 ? new THREE.Vector3(0, 1, 0).cross(ax).normalize() : new THREE.Vector3(1, 0, 0), t = ax.clone().cross(s), k0 = this.count;
+    for (let i = 0; i <= sides; i++) { const g = (i / sides) * Math.PI * 2, n = s.clone().multiplyScalar(Math.cos(g)).addScaledVector(t, Math.sin(g)); this.v(A.x + n.x * r0, A.y + n.y * r0, A.z + n.z * r0, n.x, n.y, n.z, 0, 0); this.v(B.x + n.x * r1, B.y + n.y * r1, B.z + n.z * r1, ax.x, ax.y, ax.z, Math.cos(g) * r1, Math.sin(g) * r1); }
+    const m = this.v(B.x, B.y, B.z, ax.x, ax.y, ax.z, 0, 0); for (let i = 0; i < sides; i++) { const k = k0 + i * 2; this.i.push(k, k + 2, k + 3, k, k + 3, k + 1, m, k + 1, k + 3); } return this;
   }
   // Rings of points joined into a smooth skin; used for car bodies and people.
   loft(rings, { closed = true, flip = false, capStart = false, capEnd = false, skip = null, tag = null } = {}) {
@@ -92,6 +113,7 @@ export class Geo {
     this.part = was; return this;
   }
   sphere(x, y, z, r, seg = 10, sy = 1) {
+    if (this.fine) seg = Math.ceil(seg * 1.7);
     const g = new THREE.SphereGeometry(r, seg, Math.ceil(seg * 0.7)), P = g.attributes.position, N = g.attributes.normal, b = this.count;
     for (let k = 0; k < P.count; k++) this.v(x + P.getX(k), y + P.getY(k) * sy, z + P.getZ(k), N.getX(k), N.getY(k), N.getZ(k), P.getX(k), P.getY(k));
     for (const k of g.index.array) this.i.push(b + k); return this;
