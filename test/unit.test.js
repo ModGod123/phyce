@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import * as THREE from 'three'; import { bend } from '../src/audio/audio.js';
+import * as THREE from 'three'; import { GameAudio, VOICES, bend } from '../src/audio/audio.js';
 import { EFFECTS, CATEGORIES, defaults, RANGES } from '../src/trip/effects.js';
 import { PALETTES, paletteBytes } from '../src/trip/palettes.js';
 import { BUILTIN } from '../src/trip/presets.js';
@@ -87,4 +87,9 @@ test('the loudest mix never passes what a sound card can play', () => { let last
 test('the bunny-hop hack builds speed up to its limit, and lets go of it when jump is released', async () => {
   const p = await createPhysics([], []), w = new Walker(p, 0, 0, 0), go = (n, up) => { let air = 0; for (let i = 0; i < n; i++) { w.step(STEP, { x: 0, y: 1, sprint: true, up, jump: false }, 0); p.world.step(); air += !w.grounded; } return air / n; }; go(60, false); const run = -w.vel.z; go(300, true); assert.ok(-w.vel.z < run + 0.1, 'holding jump does nothing without the hack');
   w.hop = 14; const air = go(900, true); assert.ok(air > 0.8 && Math.abs(-w.vel.z - 14) < 0.2, `${air} ${w.vel.z}`); go(120, false); assert.ok(-w.vel.z < run + 0.3, String(w.vel.z));
+});
+
+test('a big fight never plays more short sounds than the audio thread can keep up with', () => {
+  const a = new GameAudio(), cut = [], add = (vol) => { if (!a.room(vol)) return false; a.live.push({ vol, len: 1, t: a.c.currentTime, g: { gain: { cancelAndHoldAtTime() {}, setTargetAtTime() {} } }, src: { stop: () => cut.push(vol) } }); return true; }; a.c = { currentTime: 0 };
+  for (let i = 0; i < VOICES; i++) assert.ok(add(i ? 1 : 0.5)); assert.equal(add(0.1), false, 'a quiet one waits'); assert.ok(add(2)); assert.deepEqual(cut, [0.5], 'the faintest makes way'); for (let i = 0; i < 500; i++) add(1.5); assert.equal(a.live.length, VOICES); a.c.currentTime = 2; assert.ok(add(0.01)); assert.equal(a.live.length, 1, 'finished ones are forgotten');
 });
